@@ -44,7 +44,7 @@ const P = {
   warn: 'M12 3l10 18H2zM12 10v4M12 17.5h.01', out: 'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11',
   up: 'M12 15V4M7 9l5-5 5 5M5 20h14', down: 'M12 4v11M7 10l5 5 5-5M5 20h14', cal: 'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4',
   menu: 'M4 7h16M4 12h16M4 17h16', phone: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2',
-  logout: 'M9 4H5v16h4M14 8l4 4-4 4M18 12H9', chev: 'M9 6l6 6-6 6', edit: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4'
+  logout: 'M9 4H5v16h4M14 8l4 4-4 4M18 12H9', user: 'M12 12a4 4 0 1 0 0-8a4 4 0 1 0 0 8M4 20a8 8 0 0 1 16 0', lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3', eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6', arrow: 'M5 12h14M13 6l6 6-6 6', chev: 'M9 6l6 6-6 6', edit: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4'
 };
 const ic = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;
 const CAT = { 'Teknik': ['#E9ECFB', '#5468E8', 'wrench'], 'Elektrik': ['#FBF1DE', '#B7832A', 'bulb'], 'Su ve tesisat': ['#E4F3F5', '#2C8C99', 'drop'], 'Havuz': ['#E4F3F5', '#2C8C99', 'drop'], 'Güvenlik': ['#F1E9FA', '#8456C8', 'shield'], 'Bahçe': ['#EAF4E6', '#4E8A3A', 'leaf'], 'Temizlik': ['#FDEBF2', '#BE3A72', 'spark'], 'Diğer': ['#F1F2F6', '#6B7088', 'box'] };
@@ -98,47 +98,64 @@ async function boot() {
 }
 
 // ---------- giriş ----------
-async function showLogin() {
+// Site çizimi: dört blok, ağaçlar. Süs, ekran okuyucu atlar.
+const SCENE = `<svg viewBox="0 0 640 380" aria-hidden="true"><defs><pattern id="lgw" width="18" height="22" patternUnits="userSpaceOnUse"><rect x="5" y="6" width="9" height="11" rx="2" fill="#2A44E8" opacity=".2"/></pattern></defs>
+<ellipse cx="320" cy="372" rx="320" ry="10" fill="#14249A" opacity=".55"/><rect x="0" y="150" width="110" height="220" fill="#4258EC"/><rect x="540" y="120" width="100" height="250" fill="#4258EC"/>
+${[[50, 110, 120, 260, '#F5F6FA', 16], [190, 40, 140, 330, '#fff', 18], [350, 130, 110, 240, '#F5F6FA', 16], [478, 90, 90, 280, '#fff', 14]].map(([x, y, w, h, f, sw]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="${f}"/><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#lgw)"/><rect x="${x + w - sw}" y="${y}" width="${sw}" height="${h}" fill="#C9D0F7"/>`).join('')}
+<g fill="#FFB79E">${[[221, 94], [257, 182], [77, 204], [383, 226], [509, 138]].map(([x, y]) => `<rect x="${x}" y="${y}" width="9" height="11" rx="2"/>`).join('')}</g>
+<g font-family="Plus Jakarta Sans,sans-serif" font-weight="800" font-size="15" text-anchor="middle" fill="#2A44E8">${[[102, 134, 'A'], [252, 66, 'B'], [398, 154, 'C'], [516, 114, 'D']].map(([x, y, l]) => `<circle cx="${x}" cy="${y}" r="14" fill="#fff"/><text x="${x}" y="${y + 5}">${l}</text>`).join('')}</g>
+<circle cx="24" cy="338" r="26" fill="#2E8B57"/><circle cx="52" cy="348" r="18" fill="#3E9E66"/><circle cx="602" cy="336" r="28" fill="#2E8B57"/><circle cx="628" cy="348" r="18" fill="#3E9E66"/><rect x="0" y="366" width="640" height="6" fill="#14249A"/></svg>`;
+async function showLogin(err = '') {
   if (es) { es.close(); es = null; }
   me = null;
-  const info = await fetch(API + '/info').then(r => r.json());
-  let pick = info.staff.length === 1 ? info.staff[0].id : (+localStorage.getItem('kahya.last') || null), pin = '';
-  if (!info.staff.some(s => s.id === pick)) pick = null;
+  const info = await fetch(API + '/info').then(r => r.json()).catch(() => ({ site: { name: document.body.dataset.site, info: '' } }));
+  const site = info.site || {};
+  let last = '';
+  try { last = localStorage.getItem('kahya.user') || ''; } catch {}
   const root = $('#root');
-  const draw = (err = '') => {
-    root.innerHTML = `<div class="login"><div class="in">
-      <div class="brand" style="padding:0"><div class="mark" style="background:#fff;color:var(--brand)">K</div><div><b>Kâhya</b><span style="color:#AEB3D6">${esc(info.site.name)}</span></div></div>
-      <div><h1>Kim giriş yapıyor?</h1><p>Adını seç, 4 haneli PIN’ini gir. Bu cihaz seni hatırlar.</p></div>
-      <div class="people">${info.staff.map(s => `<button type="button" class="person" data-p="${s.id}" aria-pressed="${s.id === pick}"><span class="av" style="background:${esc(s.color)}">${esc(initials(s.name))}</span><b>${esc(first(s.name))}</b><span>${esc(s.role)}</span></button>`).join('')}</div>
-      <div class="dots" aria-label="PIN, ${pin.length} hane girildi">${[0, 1, 2, 3].map(i => `<i class="${i < pin.length ? 'on' : ''}"></i>`).join('')}</div>
-      <div class="err" role="alert">${esc(err)}</div>
-      <div class="pad">${['1', '2', '3', '4', '5', '6', '7', '8', '9', 'Sil', '0', 'Gir'].map(k => `<button type="button" data-k="${k}" class="${k === 'Gir' ? 'go' : k === 'Sil' ? 'del' : ''}" aria-label="${k === 'Sil' ? 'Son haneyi sil' : k === 'Gir' ? 'Giriş yap' : k}">${k}</button>`).join('')}</div>
-    </div></div>`;
-  };
-  const submit = async () => {
-    if (!pick) return draw('Önce adını seç');
-    if (pin.length !== 4) return draw('PIN 4 hane');
-    const r = await api('/login', { method: 'POST', body: { staffId: pick, pin }, raw: true, allow401: true });
-    if (r.status !== 200) { pin = ''; return draw(r.data?.error || 'Giriş olmadı'); }
-    try { localStorage.setItem('kahya.last', pick); } catch {}
-    document.removeEventListener('keydown', onKey);
+  root.onclick = null;
+  root.innerHTML = `<div class="login">
+    <section class="lg-art">
+      <div class="lg-brand"><div class="mark">K</div><div><b>Kâhya</b><small>${esc(site.name)}</small></div></div>
+      ${site.info ? `<div class="lg-chip">${esc(site.info)}</div>` : ''}
+      <div class="lg-scene">${SCENE}
+        <div class="lg-card c1"><span class="ci">${ic('tick')}</span><span class="tx"><b>Günlük rutinler</b><span>Kim, ne zaman yaptı kayıtlı</span></span></div>
+        <div class="lg-card c2"><span class="ci">${ic('clock')}</span><span class="tx"><b>Misafir araç süresi</b><span>Dolunca ekibe uyarı gider</span></span></div>
+        <div class="lg-card c3"><b>Alım geçmişi</b><span>Fotoğraflı kayıt, tekrar alım uyarısı</span></div>
+      </div>
+      <div class="lg-site"><b>${esc(site.name)}</b>${site.info ? `<span>${esc(site.info)}</span>` : ''}</div>
+    </section>
+    <section class="lg-form">
+      <form id="lg" novalidate>
+        <div><h1>Giriş yap</h1><p>${esc(site.name)} hesabınla gir.</p></div>
+        <div class="lg-err" id="lg-err" role="alert">${esc(err)}</div>
+        <label class="lg-f">Kullanıcı adı<span class="lg-in">${ic('user')}<input id="lg-u" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required value="${esc(last)}"></span></label>
+        <label class="lg-f">Şifre<span class="lg-in">${ic('lock')}<input id="lg-p" name="password" type="password" autocomplete="current-password" required><button type="button" class="lg-eye" id="lg-eye" aria-label="Şifreyi göster" aria-pressed="false">${ic('eye')}</button></span></label>
+        <label class="lg-rem"><input type="checkbox" id="lg-r" checked> Bu cihazda beni hatırla</label>
+        <button class="lg-go" id="lg-go">Giriş yap${ic('arrow')}</button>
+        <div class="lg-foot"><span>Şifreni unuttuysan site yöneticine sor.</span></div>
+      </form>
+    </section>
+  </div>`;
+  const f = $('#lg'), u = $('#lg-u'), p = $('#lg-p');
+  (last ? p : u).focus();
+  $('#lg-eye').onclick = e => { const on = p.type === 'password'; p.type = on ? 'text' : 'password'; e.currentTarget.setAttribute('aria-pressed', on); e.currentTarget.setAttribute('aria-label', on ? 'Şifreyi gizle' : 'Şifreyi göster'); p.focus(); };
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const box = $('#lg-err'), go = $('#lg-go');
+    if (!u.value.trim() || !p.value) { box.textContent = 'Kullanıcı adı ve şifreyi yaz.'; (u.value.trim() ? p : u).focus(); return; }
+    go.disabled = true; go.firstChild.textContent = 'Giriş yapılıyor…';
+    const r = await api('/login', { method: 'POST', body: { username: u.value.trim(), password: p.value, remember: $('#lg-r').checked }, raw: true, allow401: true }).catch(() => null);
+    if (!r || r.status !== 200) {
+      go.disabled = false; go.firstChild.textContent = 'Giriş yap';
+      box.textContent = r?.data?.error || 'Giriş olmadı, tekrar dene.';
+      p.value = ''; p.focus();
+      return;
+    }
+    try { localStorage.setItem('kahya.user', u.value.trim()); } catch {}
     me = await api('/me');
     startApp();
   };
-  const press = k => {
-    if (k === 'Sil') pin = pin.slice(0, -1);
-    else if (k === 'Gir') return submit();
-    else if (pin.length < 4) pin += k;
-    draw();
-    if (pin.length === 4) submit();
-  };
-  const onKey = e => { if (/^\d$/.test(e.key)) press(e.key); else if (e.key === 'Backspace') press('Sil'); else if (e.key === 'Enter') press('Gir'); };
-  document.addEventListener('keydown', onKey);
-  root.onclick = e => {
-    const p = e.target.closest('[data-p]'); if (p) { pick = +p.dataset.p; pin = ''; draw(); return; }
-    const k = e.target.closest('[data-k]'); if (k) press(k.dataset.k);
-  };
-  draw();
 }
 
 // ---------- kabuk ----------
@@ -621,7 +638,9 @@ V.ekip = {
     <div class="stack">
       <section class="card"><h2 style="margin-bottom:12px">Kişi ekle</h2>
         <form class="f" data-form="staff"><label class="l">Ad soyad<input name="name" required maxlength="60"></label>
-        <div class="fr"><label class="l">Görev<select name="role"><option>Teknik</option><option>Güvenlik</option><option>Bahçe</option><option>Temizlik</option><option>Yönetim</option></select></label><label class="l">PIN (4 rakam)<input name="pin" required inputmode="numeric" pattern="\\d{4}" maxlength="4" autocomplete="off"></label></div>
+        <div class="fr"><label class="l">Kullanıcı adı<input name="username" required minlength="3" maxlength="32" pattern="[A-Za-z0-9._\\-]{3,32}" autocapitalize="none" autocomplete="off" placeholder="örn. ahmet"></label><label class="l">Şifre<input name="password" type="text" required minlength="6" maxlength="72" autocomplete="new-password" placeholder="en az 6 karakter"></label></div>
+        <label class="l">Görev<select name="role"><option>Teknik</option><option>Güvenlik</option><option>Bahçe</option><option>Temizlik</option><option>Yönetim</option></select></label>
+        <div class="small mute">Kullanıcı adı ve şifreyi kişiye kendin ilet. Şifreyi sonra “Şifre yenile” ile değiştirebilirsin.</div>
         <label class="l" style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" name="manager" style="width:22px;min-height:22px"> Yönetici (ekip ve Dayzip aktarımı)</label>
         <button class="btn">${ic('plus')}Ekle</button></form></section>
       <section class="card"><h2 style="margin-bottom:12px">Site bilgisi</h2>
@@ -631,8 +650,8 @@ V.ekip = {
   async update() {
     const r = await api('/staff');
     $('#e-l').innerHTML = r.staff.map(s => `<div class="row ${s.active ? '' : 'done'}"><span class="av" style="background:${esc(s.color)}">${esc(initials(s.name))}</span>
-      <div class="tx"><div class="t1">${esc(s.name)}</div><div class="t2">${esc(s.role)}${s.is_manager ? ' · yönetici' : ''}${s.active ? '' : ' · çıkarıldı'}</div></div>
-      <button type="button" class="btn ghost sm" data-act="spin" data-id="${s.id}" data-n="${esc(s.name)}">PIN yenile</button>
+      <div class="tx"><div class="t1">${esc(s.name)}</div><div class="t2">${esc(s.username || '')} · ${esc(s.role)}${s.is_manager ? ' · yönetici' : ''}${s.active ? '' : ' · çıkarıldı'}</div></div>
+      <button type="button" class="btn ghost sm" data-act="spin" data-id="${s.id}" data-n="${esc(s.name)}">Şifre yenile</button>
       <button type="button" class="btn ghost sm" data-act="sact" data-id="${s.id}" data-on="${s.active ? 0 : 1}">${s.active ? 'Çıkar' : 'Geri al'}</button></div>`).join('');
   }
 };
@@ -682,7 +701,7 @@ document.addEventListener('click', e => {
     hmore: () => V.gecmis.update(false, true),
     rpre: () => { const R = V.rapor; R.preset = b.dataset.k; [R.from, R.to] = PRESETS[R.preset](); $('#r-from').value = R.from; $('#r-to').value = R.to; $$('[data-act=rpre]').forEach(x => x.setAttribute('aria-pressed', x === b)); R.update(); },
     rprint: () => window.print(),
-    spin: () => openDlg(`<form class="dl f" data-form="pin" data-id="${id}"><div class="dl-h"><h2>${esc(b.dataset.n)} için yeni PIN</h2><button type="button" class="iconbtn" data-act="dlgx" aria-label="Kapat">${ic('x')}</button></div><label class="l">Yeni PIN (4 rakam)<input name="pin" required inputmode="numeric" pattern="\\d{4}" maxlength="4" autocomplete="off"></label><div class="small mute">Bu kişinin açık oturumları kapanır, yeni PIN ile tekrar girer.</div><div class="dl-f"><button type="button" class="btn ghost" data-act="dlgx">Vazgeç</button><button class="btn">Kaydet</button></div></form>`),
+    spin: () => openDlg(`<form class="dl f" data-form="pin" data-id="${id}"><div class="dl-h"><h2>${esc(b.dataset.n)} için yeni şifre</h2><button type="button" class="iconbtn" data-act="dlgx" aria-label="Kapat">${ic('x')}</button></div><label class="l">Yeni şifre<input name="password" type="text" required minlength="6" maxlength="72" autocomplete="new-password" placeholder="en az 6 karakter"></label><div class="small mute">Bu kişinin açık oturumları kapanır, yeni şifreyle tekrar girer.</div><div class="dl-f"><button type="button" class="btn ghost" data-act="dlgx">Vazgeç</button><button class="btn">Kaydet</button></div></form>`),
     sact: () => once('sa' + id, async () => { await api(`/staff/${id}`, { method: 'PUT', body: { active: b.dataset.on === '1' } }); V.ekip.update(); })
   }[a];
   if (run) { e.preventDefault(); run(); }
@@ -718,7 +737,7 @@ document.addEventListener('submit', async e => {
       closeDlg(); V.araclar.last = r; if (view === 'araclar') $('#v-imp').innerHTML = importSummary(r);
     }
     if (kind === 'staff') { const b = fd(f); await post('/staff', { ...b, manager: !!b.manager }); f.reset(); toast('Ekibe eklendi'); V.ekip.update(); }
-    if (kind === 'pin') { await api(`/staff/${f.dataset.id}`, { method: 'PUT', body: { pin: f.pin.value } }); closeDlg(); toast('PIN yenilendi'); }
+    if (kind === 'pin') { await api(`/staff/${f.dataset.id}`, { method: 'PUT', body: { password: f.password.value } }); closeDlg(); toast('Şifre yenilendi'); }
     if (kind === 'site') { await api('/site', { method: 'PUT', body: fd(f) }); document.body.dataset.site = f.name.value; toast('Site adı kaydedildi'); }
   } catch {} finally { if (btn) btn.disabled = false; }
 });
