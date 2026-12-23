@@ -85,6 +85,10 @@ const NAV = [
   ['misafir', 'Misafir araç', 'car'], ['araclar', 'Kayıtlı araçlar', 'garage'], ['gecmis', 'Geçmiş', 'hist'], ['rapor', 'Rapor', 'chart'], ['ekip', 'Ekip', 'users', 'manager']
 ];
 const TABS = [['bugun', 'Bugün', 'sun'], ['isler', 'İşler', 'list'], ['alim', 'Alım', 'wrench'], ['misafir', 'Misafir', 'car']];
+// Güvenlik hesabı yalnız araç bölümlerini görür (sunucu da aynı kısıtı uygular).
+const isArac = () => me?.scope === 'arac';
+const navList = () => isArac() ? NAV.filter(n => ['misafir', 'araclar', 'gecmis'].includes(n[0])) : NAV.filter(n => !n[3] || me.manager);
+const tabList = () => isArac() ? [['misafir', 'Misafir', 'car'], ['araclar', 'Araçlar', 'garage'], ['gecmis', 'Geçmiş', 'hist']] : TABS;
 const overs = () => (S?.guests || []).filter(g => !g.t_out && g.end < Date.now());
 const inside = () => (S?.guests || []).filter(g => !g.t_out);
 const openTasks = () => (S?.tasks || []).filter(t => t.status === 'open');
@@ -161,6 +165,7 @@ async function showLogin(err = '') {
 // ---------- kabuk ----------
 let es = null, refreshT = null;
 async function startApp() {
+  V.gecmis.kind = '';
   const root = $('#root');
   root.onclick = null;
   root.innerHTML = `<div class="shell">
@@ -217,7 +222,7 @@ async function refresh(firstLoad) {
 function go(v) { location.hash = v; }
 function route() {
   let h = location.hash.slice(1);
-  if (!V[h] || (h === 'ekip' && !me.manager)) h = 'bugun';
+  if (!V[h] || !navList().some(n => n[0] === h)) h = isArac() ? 'misafir' : 'bugun';
   view = h;
   closeMore();
   chrome();
@@ -231,8 +236,8 @@ function chrome() {
   if (!S || !me) return;
   const nRut = S.routines.filter(r => !r.done).length, ov = overs().length, nT = openTasks().length;
   const badge = { rutin: nRut ? [nRut] : null, isler: nT ? [nT] : null, misafir: ov ? [ov, 'hot'] : null };
-  $('#nav').innerHTML = NAV.filter(n => !n[3] || me.manager).map(([k, l, i]) => `<a href="#${k}" class="${view === k ? 'on' : ''}" ${view === k ? 'aria-current="page"' : ''}>${ic(i)}<span class="grow">${l}</span>${badge[k] ? `<span class="badge ${badge[k][1] || ''}">${badge[k][0]}</span>` : ''}</a>`).join('');
-  $('#tabs').innerHTML = TABS.map(([k, l, i]) => `<a href="#${k}" class="${view === k ? 'on' : ''}">${ic(i)}<span>${l}</span>${k === 'misafir' && ov ? `<em>${ov}</em>` : ''}</a>`).join('') + `<button type="button" data-act="more" class="${TABS.some(t => t[0] === view) ? '' : 'on'}">${ic('menu')}<span>Diğer</span></button>`;
+  $('#nav').innerHTML = navList().map(([k, l, i]) => `<a href="#${k}" class="${view === k ? 'on' : ''}" ${view === k ? 'aria-current="page"' : ''}>${ic(i)}<span class="grow">${l}</span>${badge[k] ? `<span class="badge ${badge[k][1] || ''}">${badge[k][0]}</span>` : ''}</a>`).join('');
+  $('#tabs').innerHTML = tabList().map(([k, l, i]) => `<a href="#${k}" class="${view === k ? 'on' : ''}">${ic(i)}<span>${l}</span>${k === 'misafir' && ov ? `<em>${ov}</em>` : ''}</a>`).join('') + `<button type="button" data-act="more" class="${tabList().some(t => t[0] === view) ? '' : 'on'}">${ic('menu')}<span>Diğer</span></button>`;
   const hello = 'Merhaba, ' + first(me.name);
   const title = TITLES[view] || hello;
   $('#top').innerHTML = `<div class="t"><div class="d">${esc(dLong(Date.now()))}</div><h1>${esc(title)}</h1></div>${topActions()}`;
@@ -553,10 +558,10 @@ V.gecmis = {
   kind: '', events: [], more: false,
   html() {
     return `<div class="split"><section class="main card">
-      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:6px"><label class="search" style="flex:1 1 260px">${ic('search')}<input id="h-q" type="search" placeholder="Plaka, parça, kişi ara…" aria-label="Geçmişte ara"></label>
-      <div class="seg" role="group" aria-label="Tür" id="h-k">${[['', 'Hepsi'], ['rutin', 'Rutin'], ['iş', 'İş'], ['alım', 'Alım'], ['misafir', 'Misafir'], ['araç', 'Araç']].map(([k, l]) => `<button type="button" data-act="hkind" data-k="${k}" aria-pressed="${this.kind === k}">${l}</button>`).join('')}</div></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:6px"><label class="search" style="flex:1 1 260px">${ic('search')}<input id="h-q" type="search" placeholder="${isArac() ? 'Plaka ya da daire ara…' : 'Plaka, parça, kişi ara…'}" aria-label="Geçmişte ara"></label>
+      <div class="seg" role="group" aria-label="Tür" id="h-k">${(isArac() ? [['', 'Hepsi'], ['misafir', 'Misafir'], ['araç', 'Araç']] : [['', 'Hepsi'], ['rutin', 'Rutin'], ['iş', 'İş'], ['alım', 'Alım'], ['misafir', 'Misafir'], ['araç', 'Araç']]).map(([k, l]) => `<button type="button" data-act="hkind" data-k="${k}" aria-pressed="${this.kind === k}">${l}</button>`).join('')}</div></div>
       <div id="h-l"></div><div id="h-m" style="text-align:center;margin-top:14px"></div></section>
-      <aside class="aside card"><h2 style="margin-bottom:8px">Kim, ne zaman, ne yaptı</h2><div class="mute small">Her tik, iş, alım ve araç hareketi burada kalır. Belli bir dönemi yönetime göstermek için Rapor bölümünden tarih aralığı seçip PDF indirin.</div><a class="btn ghost sm" style="margin-top:12px" href="#rapor">${ic('chart')}Rapora git</a></aside></div>`;
+      ${isArac() ? '<aside class="aside card"><h2 style="margin-bottom:8px">Araç hareketleri</h2><div class="mute small">Misafir araç girişleri, çıkışları, süre aşımları ve kayıtlı araç değişiklikleri burada kalır. Plakayla arayabilirsin.</div></aside>' : `<aside class="aside card"><h2 style="margin-bottom:8px">Kim, ne zaman, ne yaptı</h2><div class="mute small">Her tik, iş, alım ve araç hareketi burada kalır. Belli bir dönemi yönetime göstermek için Rapor bölümünden tarih aralığı seçip PDF indirin.</div><a class="btn ghost sm" style="margin-top:12px" href="#rapor">${ic('chart')}Rapora git</a></aside>`}</div>`;
   },
   async update(fromRefresh, append) {
     const q = $('#h-q')?.value || '';
@@ -567,7 +572,7 @@ V.gecmis = {
     const by = new Map();
     for (const e of this.events) { const k = dkey(e.t); if (!by.has(k)) by.set(k, []); by.get(k).push(e); }
     const icn = { rutin: 'check', 'iş': 'list', 'alım': 'wrench', misafir: 'car', 'araç': 'garage', ekip: 'users' };
-    $('#h-l').innerHTML = [...by.entries()].map(([k, es]) => `<div class="day"><h3>${esc(dLong(k + 'T12:00'))}</h3>${es.map(e => `<div class="ev"><span class="ei ${/doldu|aştı/.test(e.text) ? 'a' : ''}">${ic(icn[e.kind] || 'clock')}</span><div class="tx"><div>${esc(e.text)}</div><div class="small mute">${esc(e.who)}</div></div>${e.photo ? `<button type="button" class="thumb" data-act="zoom" data-src="${esc(photoUrl(e.photo))}" aria-label="Fotoğrafı büyüt" style="width:46px;height:46px"><img src="${esc(photoUrl(e.photo))}" alt="" loading="lazy"></button>` : ''}<time>${hm(e.t)}</time></div>`).join('')}</div>`).join('') || empty('hist', 'Bu aramaya uyan kayıt yok');
+    $('#h-l').innerHTML = [...by.entries()].map(([k, es]) => `<div class="day"><h3>${esc(dLong(k))}</h3>${es.map(e => `<div class="ev"><span class="ei ${/doldu|aştı/.test(e.text) ? 'a' : ''}">${ic(icn[e.kind] || 'clock')}</span><div class="tx"><div>${esc(e.text)}</div><div class="small mute">${esc(e.who)}</div></div>${e.photo ? `<button type="button" class="thumb" data-act="zoom" data-src="${esc(photoUrl(e.photo))}" aria-label="Fotoğrafı büyüt" style="width:46px;height:46px"><img src="${esc(photoUrl(e.photo))}" alt="" loading="lazy"></button>` : ''}<time>${hm(e.t)}</time></div>`).join('')}</div>`).join('') || empty('hist', 'Bu aramaya uyan kayıt yok');
     $('#h-m').innerHTML = this.more ? '<button type="button" class="btn ghost" data-act="hmore">Daha eski kayıtlar</button>' : '';
   }
 };
@@ -685,7 +690,7 @@ document.addEventListener('click', e => {
       closeMore();
       const sc = document.createElement('div'); sc.className = 'scrim'; sc.onclick = closeMore;
       const m = document.createElement('div'); m.className = 'more'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Diğer bölümler');
-      m.innerHTML = NAV.filter(n => !TABS.some(t => t[0] === n[0]) && (!n[3] || me.manager)).map(([k, l, i]) => `<a href="#${k}">${ic(i)}${l}</a>`).join('') + ('Notification' in window && Notification.permission === 'default' ? `<button type="button" class="ma" data-act="notif">${ic('bell')}Bildirimleri aç</button>` : '') + `<button type="button" class="ma" data-act="logout">${ic('logout')}Çıkış yap (${esc(first(me.name))})</button>`;
+      m.innerHTML = navList().filter(n => !tabList().some(t => t[0] === n[0])).map(([k, l, i]) => `<a href="#${k}">${ic(i)}${l}</a>`).join('') + ('Notification' in window && Notification.permission === 'default' ? `<button type="button" class="ma" data-act="notif">${ic('bell')}Bildirimleri aç</button>` : '') + `<button type="button" class="ma" data-act="logout">${ic('logout')}Çıkış yap (${esc(first(me.name))})</button>`;
       document.body.append(sc, m);
     },
     notif: async () => { closeMore(); const p = await Notification.requestPermission(); $('#notif')?.classList.toggle('hide', p !== 'default'); if (p === 'granted') toast('Bildirimler açık. Süre dolunca bu cihaza haber gelecek.'); },
