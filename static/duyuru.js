@@ -82,7 +82,7 @@ acts.pushx = () => { try { localStorage.setItem('kahya.bildirim', 'x'); } catch 
 let data = null, photo = '';
 V.duyurular = {
   html() { photo = ''; return `<div class="split"><section class="main stack" style="gap:14px"><section class="card"><div class="card-h"><h2>Yayındakiler</h2></div><div class="glist" id="d-l"></div></section><section class="card hide" id="d-oc"><div class="card-h"><h2>Süresi bitenler</h2></div><div class="glist" id="d-o"></div></section></section>
-    <aside class="aside card"><h2 style="margin-bottom:12px">Yeni duyuru</h2><form class="f" data-form="duyuru"><label class="l">Başlık<input name="title" required maxlength="100" placeholder="Örn. Asansör bakımı"></label><label class="l">Metin<textarea name="body" required maxlength="3000" rows="5"></textarea></label>
+    <aside class="aside card" data-yap="Yeni duyuru"><h2 style="margin-bottom:12px">Yeni duyuru</h2><form class="f" data-form="duyuru"><label class="l">Başlık<input name="title" required maxlength="100" placeholder="Örn. Asansör bakımı"></label><label class="l">Metin<textarea name="body" required maxlength="3000" rows="5"></textarea></label>
       <div><div class="l" style="font-size:13.5px;font-weight:600;margin-bottom:6px">Kime</div><div class="seg" id="d-b"></div></div>
       <label class="l">Son görünme günü (isteğe bağlı)<input type="date" name="ends" min="${dkey(Date.now())}"></label>
       <label class="photo"><span class="pi" id="d-pi">${ic('cam')}</span><span><b id="d-pt">Fotoğraf ekle</b><span class="small">İsteğe bağlı</span></span><input type="file" accept="image/*" id="d-file"></label>

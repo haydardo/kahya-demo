@@ -257,9 +257,10 @@ function route() {
   if (!V[h] || !navList().some(n => n[0] === h)) h = bekci() && can('misafir') ? 'misafir' : navList()[0][0];
   if (view !== h) KAM.unmount();
   view = h;
-  closeMore();
+  closeMore(); yapKapat();
   chrome();
   $('#view').innerHTML = V[view].html();
+  yapSirasi();
   V[view].update?.();
   window.scrollTo(0, 0);
 }
@@ -333,8 +334,8 @@ V.bugun = {
     <div class="grid2">
       <section class="card"><div class="card-h"><h2>Günlük rutinler</h2><a href="#rutin">Tümü</a></div><div id="b-p"></div><div class="rows" id="b-r"></div></section>
       <div class="stack">
-        <section class="card" ${can('misafir') ? '' : 'hidden'}><div class="card-h"><h2>Misafir araçlar</h2><a class="btn ghost sm" href="#misafir">Araç girişi</a></div><div class="glist" id="b-g"></div></section>
-        <section class="card"><div class="card-h"><h2>Sıradaki işler</h2><a href="#isler">İş ekle</a></div><div class="rows" id="b-t"></div></section>
+        <section class="card" ${can('misafir') ? '' : 'hidden'}><div class="card-h"><h2>Misafir araçlar</h2><button type="button" class="btn ghost sm" data-act="yapgit" data-v="misafir">Araç girişi</button></div><div class="glist" id="b-g"></div></section>
+        <section class="card"><div class="card-h"><h2>Sıradaki işler</h2><button type="button" class="lnk" style="text-decoration:none" data-act="yapgit" data-v="isler">İş ekle</button></div><div class="rows" id="b-t"></div></section>
       </div>
     </div>
     <section ${can('alim') ? '' : 'hidden'}><div class="card-h"><div><h2>Son satın almalar</h2><div class="mute small">Bir parça istendiğinde önce buraya bakın</div></div><a href="#alim">Tüm kayıtlar</a></div><div class="cards" id="b-a"></div></section>`,
@@ -362,7 +363,7 @@ V.rutin = {
   html: () => `<div class="grid2">
     <section class="card"><div class="card-h"><div><h2>Bugün</h2><div class="mute small">Her gün sıfırlanır, eski günler Geçmiş ve Rapor’da durur</div></div></div><div id="r-p"></div><div class="rows" id="r-l"></div></section>
     <div class="stack">
-      <section class="card"><h2 style="margin-bottom:12px">Yeni rutin</h2>
+      <section class="card" data-yap="Yeni rutin"><h2 style="margin-bottom:12px">Yeni rutin</h2>
         <form class="f" data-form="routine"><label class="l">İş<input name="name" required maxlength="120" placeholder="Örn. Yangın dolabı basınç kontrolü"></label>
         <div class="fr"><label class="l">Saat<input name="time" type="time" value="09:00"></label><label class="l">Ekip<select name="role"><option>Teknik</option><option>Güvenlik</option><option>Bahçe</option><option>Temizlik</option><option>Yönetim</option></select></label></div>
         <label class="l">Yer<input name="area" maxlength="80" placeholder="Örn. A blok sığınak"></label>
@@ -383,7 +384,7 @@ V.isler = {
   html: () => `<div class="grid2">
     <section class="card"><div class="card-h"><h2>Açık işler</h2><span class="mute small" id="i-n"></span></div><div class="rows" id="i-o"></div>
       <h2 style="margin:26px 0 8px">Son 30 günde bitenler</h2><div class="rows" id="i-d"></div></section>
-    <section class="card"><h2 style="margin-bottom:12px">İş ekle</h2>
+    <section class="card" data-yap="İş ekle"><h2 style="margin-bottom:12px">İş ekle</h2>
       <form class="f" data-form="task"><label class="l">Ne yapılacak<input name="title" required maxlength="160" placeholder="Örn. Kapalı otopark rampa boyası"></label>
       <div class="fr"><label class="l">Kime<select name="assignee" id="t-who"></select></label><label class="l">Son tarih<input name="due" type="date"></label><label class="l">Öncelik<select name="prio"><option>orta</option><option>yüksek</option><option>düşük</option></select></label></div>
       <label class="l">Not<input name="note" maxlength="300" placeholder="İsteğe bağlı"></label>
@@ -409,7 +410,7 @@ V.alim = {
       <label class="search">${ic('search')}<input id="a-q" type="search" placeholder="Parça, yer ya da tedarikçi ara: hidrofor, bariyer, LED…" aria-label="Alım kayıtlarında ara"></label>
       <div id="a-h"></div><div class="cards" id="a-l"></div>
     </section>
-    <section class="aside card"><h2 style="margin-bottom:12px">Yeni alım kaydı</h2>
+    <section class="aside card" data-yap="Yeni alım kaydı"><h2 style="margin-bottom:12px">Yeni alım kaydı</h2>
       <form class="f" data-form="part">
         <label class="photo" id="a-ph"><span class="pi">${ic('cam')}</span><span><b>Fotoğraf çek</b><span class="small">Parça, fatura ya da arızalı yer</span></span><input type="file" accept="image/*" capture="environment" id="a-file"></label>
         <label class="l">Parça / malzeme<input name="name" id="a-name" required maxlength="120" autocomplete="off" placeholder="Örn. Hidrofor basınç şalteri"></label>
@@ -466,7 +467,7 @@ V.misafir = {
       <section class="card"><div class="card-h"><h2>İçeride</h2><span class="mute small" id="m-n"></span></div><div class="glist" id="m-i"></div></section>
       <section class="card"><div class="card-h"><h2>Son 3 günde çıkanlar</h2></div><div class="glist" id="m-o"></div></section>
     </section>
-    <section class="aside card"><h2 style="margin-bottom:12px">Araç girişi</h2>
+    <section class="aside card" data-yap="Araç girişi"><h2 style="margin-bottom:12px">Araç girişi</h2>
       <form class="f" data-form="guest">
         <div class="fr"><label class="l">Plaka<input name="plate" id="m-plate" class="platein" required maxlength="12" autocomplete="off" placeholder="34 ABC 123"></label><label class="l">Gittiği daire<input name="flat" required maxlength="60" placeholder="B blok 12"></label></div>
         <div id="m-reg"></div>
@@ -536,7 +537,7 @@ V.araclar = {
           <div id="v-hit"></div>
           <div class="scroll"><table class="tbl mstack"><thead><tr><th>Plaka</th><th>Araç</th><th>Sahibi</th><th>Daire</th><th>Telefon</th></tr></thead><tbody id="v-l"></tbody></table></div>
         </section>
-        <aside class="aside stack" style="gap:14px"><section class="card" id="v-flat"></section>
+        <aside class="aside stack" style="gap:14px"><section class="card" data-yap id="v-yap"><div id="v-flat"></div></section>
           <section class="card" style="background:var(--night);color:#fff;border:0"><h2 style="font-size:17px;margin-bottom:6px">Dayzip ile çalışma</h2><div class="small" style="color:var(--night-ink)">Dayzip’te Plaka Yönetimi › Aktar ile listeyi alın, “Dayzip’ten yükle” ile Excel ya da CSV olarak buraya yükleyin. Yüklenen araçlar “Dayzip” diye işaretlenir. İşareti olmayan araç Dayzip’ten gelmemiştir, kapı onu tanımayabilir. Kâhya yalnızca plaka, araç, sahip, daire, telefon ve notu alır. Kimlik numarası, meslek ve cinsiyet alınmaz.</div></section>
         </aside></div>`;
   },
@@ -664,9 +665,9 @@ V.gecmis = {
   html() {
     return `<div class="split"><section class="main card">
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:6px"><label class="search" style="flex:1 1 260px">${ic('search')}<input id="h-q" type="search" placeholder="${can('alim') ? 'Plaka, parça, kişi ara…' : 'Geçmişte ara…'}" aria-label="Geçmişte ara"></label>
-      <div class="seg" role="group" aria-label="Tür" id="h-k">${[['', 'Hepsi'], ...[['rutin', 'Rutin', 'isler'], ['iş', 'İş', 'isler'], ['alım', 'Alım', 'alim'], ['misafir', 'Misafir', 'misafir'], ['araç', 'Araç', 'araclar'], ['ödeme', 'Ödeme', 'odemeler'], ['duyuru', 'Duyuru', 'duyurular']].filter(k => can(k[2])), ...(me.manager ? [['ekip', 'Ekip'], ['kamera', 'Kamera']] : [])].map(([k, l]) => `<button type="button" data-act="hkind" data-k="${k}" aria-pressed="${this.kind === k}">${l}</button>`).join('')}</div></div>
+      <div class="seg kay" role="group" aria-label="Tür" id="h-k">${[['', 'Hepsi'], ...[['rutin', 'Rutin', 'isler'], ['iş', 'İş', 'isler'], ['alım', 'Alım', 'alim'], ['misafir', 'Misafir', 'misafir'], ['araç', 'Araç', 'araclar'], ['ödeme', 'Ödeme', 'odemeler'], ['duyuru', 'Duyuru', 'duyurular']].filter(k => can(k[2])), ...(me.manager ? [['ekip', 'Ekip'], ['kamera', 'Kamera']] : [])].map(([k, l]) => `<button type="button" data-act="hkind" data-k="${k}" aria-pressed="${this.kind === k}">${l}</button>`).join('')}</div></div>
       <div id="h-l"></div><div id="h-m" style="text-align:center;margin-top:14px"></div></section>
-      ${bekci() ? '<aside class="aside card"><h2 style="margin-bottom:8px">Araç hareketleri</h2><div class="mute small">Misafir araç girişleri, çıkışları, süre aşımları ve kayıtlı araç değişiklikleri burada kalır. Plakayla arayabilirsin.</div></aside>' : `<aside class="aside card"><h2 style="margin-bottom:8px">Kim, ne zaman, ne yaptı</h2><div class="mute small">Her tik, iş, alım ve araç hareketi burada kalır. Belli bir dönemi yönetime göstermek için Rapor bölümünden tarih aralığı seçip PDF indirin.</div><a class="btn ghost sm" style="margin-top:12px" href="#rapor">${ic('chart')}Rapora git</a></aside>`}</div>`;
+      ${bekci() ? '<aside class="aside card masada"><h2 style="margin-bottom:8px">Araç hareketleri</h2><div class="mute small">Misafir araç girişleri, çıkışları, süre aşımları ve kayıtlı araç değişiklikleri burada kalır. Plakayla arayabilirsin.</div></aside>' : `<aside class="aside card masada"><h2 style="margin-bottom:8px">Kim, ne zaman, ne yaptı</h2><div class="mute small">Her tik, iş, alım ve araç hareketi burada kalır. Belli bir dönemi yönetime göstermek için Rapor bölümünden tarih aralığı seçip PDF indirin.</div><a class="btn ghost sm" style="margin-top:12px" href="#rapor">${ic('chart')}Rapora git</a></aside>`}</div>`;
   },
   async update(fromRefresh, append) {
     const q = $('#h-q')?.value || '';
@@ -756,7 +757,7 @@ V.ekip = {
   html: () => `<div class="grid2">
     <section class="card"><div class="card-h"><h2>Ekip</h2></div><div class="rows" id="e-l"></div></section>
     <div class="stack">
-      <section class="card"><h2 style="margin-bottom:12px">Kişi ekle</h2>
+      <section class="card" data-yap="Kişi ekle"><h2 style="margin-bottom:12px">Kişi ekle</h2>
         <form class="f" data-form="staff"><label class="l">Ad soyad<input name="name" required maxlength="60"></label>
         <div class="fr"><label class="l">Kullanıcı adı<input name="username" required minlength="3" maxlength="32" pattern="[A-Za-z0-9._\\-]{3,32}" autocapitalize="none" autocomplete="off" placeholder="örn. ahmet"></label><label class="l">Şifre<input name="password" type="text" required minlength="6" maxlength="72" autocomplete="new-password" placeholder="en az 6 karakter"></label></div>
         <label class="l">Görev<select name="role"><option>Teknik</option><option>Güvenlik</option><option>Bahçe</option><option>Temizlik</option><option>Yönetim</option></select></label>
@@ -782,6 +783,28 @@ V.ekip = {
 function openDlg(html) { const d = $('#dlg'); d.innerHTML = html; if (!d.open) d.showModal(); }
 function closeDlg() { const d = $('#dlg'); if (d.open) d.close(); }
 function closeMore() { $('.more')?.remove(); $('.scrim')?.remove(); }
+// Telefonda yandaki formlar ([data-yap]) listenin altında kalmaz: üstteki düğmeyle alttan açılan sayfa olur.
+const dar = () => matchMedia('(max-width:960px)').matches;
+function yapSirasi() {
+  const l = $$('#view [data-yap]').filter(x => x.dataset.yap); if (!l.length) return;
+  const d = document.createElement('div'); d.className = 'yapl noprint';
+  d.innerHTML = l.map((x, i) => `<button type="button" class="btn ${i ? 'ghost' : ''}" data-act="yap" data-i="${i}">${ic(/Excel/.test(x.dataset.yap) ? 'up' : 'plus')}${esc(x.dataset.yap)}</button>`).join('');
+  $('#view').prepend(d);
+}
+function yapAc(x) {
+  if (!x || !dar()) return; yapKapat();
+  const s = document.createElement('div'); s.className = 'yscrim'; s.onclick = yapKapat;
+  const k = document.createElement('button'); k.type = 'button'; k.className = 'iconbtn ykapat'; k.setAttribute('aria-label', 'Kapat'); k.innerHTML = ic('x'); k.onclick = yapKapat;
+  x.prepend(k); x.classList.add('acik'); x.setAttribute('role', 'dialog'); x.setAttribute('aria-modal', 'true'); x.setAttribute('aria-label', x.dataset.yap || 'Ayrıntı'); x.tabIndex = -1; x.scrollTop = 0; document.body.append(s); x.focus({ preventScroll: true });
+}
+function yapKapat() {
+  $('.yscrim')?.remove(); $('.ykapat')?.remove(); const x = $('.acik'); if (!x) return;
+  if (x.contains(document.activeElement)) document.activeElement.blur();
+  x.classList.remove('acik'); for (const a of ['role', 'aria-modal', 'aria-label', 'tabindex']) x.removeAttribute(a);
+}
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('dialog[open]')) { yapKapat(); closeMore(); } });
+// Klavye açılınca alttan açılan sayfa klavyenin üstünde kalır.
+if (window.visualViewport) { const kb = () => document.documentElement.style.setProperty('--kb', (visualViewport.scale > 1.01 ? 0 : Math.max(0, Math.round(innerHeight - visualViewport.height - visualViewport.offsetTop))) + 'px'); visualViewport.addEventListener('resize', kb); visualViewport.addEventListener('scroll', kb); }
 
 // ---------- olaylar ----------
 
@@ -803,16 +826,19 @@ document.addEventListener('click', e => {
     visitno: () => { const f = $('[data-form=guest]'); $('#m-reg').innerHTML = ''; f.flat.value = ''; f.flat.focus(); },
     zoom: () => openDlg(`<img class="big" src="${esc(b.dataset.src)}" alt="Kayıt fotoğrafı"><div class="dl-f" style="padding:12px"><button type="button" class="btn ghost sm" data-act="dlgx">Kapat</button></div>`),
     dlgx: closeDlg,
+    yap: () => yapAc($$('#view [data-yap]').filter(x => x.dataset.yap)[+b.dataset.i]),
+    yapgit: () => { const v = b.dataset.v; const ac = () => yapAc($('#view [data-yap]')); if (view === v) return ac(); addEventListener('hashchange', () => setTimeout(ac), { once: true }); go(v); },
     more: () => {
       closeMore();
       const sc = document.createElement('div'); sc.className = 'scrim'; sc.onclick = closeMore;
       const m = document.createElement('div'); m.className = 'more'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Diğer bölümler');
-      m.innerHTML = navList().filter(n => !tabList().some(t => t[0] === n[0])).map(([k, l, i]) => `<a href="#${k}">${ic(i)}${l}</a>`).join('') + `<button type="button" class="ma" data-act="bildirim">${ic('bell')}Bildirimler</button>` + `<button type="button" class="ma" data-act="logout">${ic('logout')}Çıkış yap (${esc(first(me.name))})</button>`;
+      m.innerHTML = '<div class="more-h"><b>Diğer bölümler</b><button type="button" class="iconbtn" data-act="morex" aria-label="Kapat">' + ic('x') + '</button></div><div class="more-l">' + navList().filter(n => !tabList().some(t => t[0] === n[0])).map(([k, l, i]) => `<a href="#${k}" ${view === k ? 'class="on" aria-current="page"' : ''}>${ic(i)}<span>${l}</span></a>`).join('') + `<button type="button" class="ma" data-act="bildirim">${ic('bell')}<span>Bildirimler</span></button></div>` + `<button type="button" class="ma cikis" data-act="logout">${ic('logout')}Çıkış yap (${esc(first(me.name))})</button>`;
       document.body.append(sc, m);
     },
+    morex: closeMore,
     logout: async () => { closeMore(); await DUY.push.off(); await post('/logout').catch(() => {}); showLogin(); },
     vblock: () => { V.araclar.block = b.dataset.b; V.araclar.update(); },
-    vsel: () => { V.araclar.sel = +id; $$('#v-l tr').forEach(r => r.classList.toggle('sel', r === b)); V.araclar.flat(V.araclar.list.find(v => v.id === +id)); if (matchMedia('(max-width:960px)').matches) $('#v-flat').scrollIntoView({ behavior: 'smooth' }); },
+    vsel: () => { V.araclar.sel = +id; $$('#v-l tr').forEach(r => r.classList.toggle('sel', r === b)); V.araclar.flat(V.araclar.list.find(v => v.id === +id)); yapAc($('#v-yap')); },
     vadd: () => vehicleDialog(null),
     vedit: () => vehicleDialog(V.araclar.list.find(v => v.id === +id)),
     vdel: () => once('vd' + id, async () => { await api(`/vehicles/${id}`, { method: 'DELETE' }); closeDlg(); toast('Araç silindi', { undo: () => post(`/vehicles/${id}/restore`) }); }),
@@ -839,7 +865,7 @@ async function submitGuest(force) {
   if (r.status === 409 && r.data?.vehicle) { $('#m-reg').innerHTML = vehicleCard(r.data.vehicle, [], true); return; }
   if (r.status !== 200) return toast(r.data?.error || 'Kaydedilemedi', { hot: true });
   toast(`${body.plate.toLocaleUpperCase('tr-TR')} kaydedildi, ${hoursPick} saat sonra uyarı gelecek`);
-  f.reset(); $('#m-reg').innerHTML = ''; NOT.ipucu(); picked = null;
+  f.reset(); $('#m-reg').innerHTML = ''; NOT.ipucu(); picked = null; yapKapat();
 }
 document.addEventListener('submit', async e => {
   const f = e.target.closest('form[data-form]');
@@ -870,6 +896,7 @@ document.addEventListener('submit', async e => {
     }
     if (kind === 'pin') { await api(`/staff/${f.dataset.id}`, { method: 'PUT', body: { password: f.password.value } }); closeDlg(); toast('Şifre yenilendi'); }
     if (kind === 'site') { await api('/site', { method: 'PUT', body: fd(f) }); document.body.dataset.site = f.name.value; toast('Site adı kaydedildi'); }
+    if (kind !== 'guest' && f.closest('.acik')) yapKapat();
   } catch {} finally { if (btn) btn.disabled = false; }
 });
 document.addEventListener('input', e => {
@@ -882,6 +909,7 @@ document.addEventListener('input', e => {
   if (id === 'h-q') { clearTimeout(plateT); plateT = setTimeout(() => V.gecmis.update(), 250); }
 });
 document.addEventListener('change', async e => {
+  if (['f-file', 'hs-file'].includes(e.target.id)) yapKapat();
   PAY.onChange(e).catch(() => {}); DUY.onChange(e); VAR.onChange(e);
   const id = e.target.id;
   // Görev değişince o görevin olağan bölümleri seçilir, sonra tek tek değiştirilebilir.
@@ -920,7 +948,7 @@ const VAR = window.KahyaVardiya({ ...ortak, fileToCsv, excel: () => HES, zil: ()
 const HES = window.KahyaHesap({ ...ortak, fileToCsv, reload: () => { if (view === 'daireler') V.daireler.update(true); }, copy: (t, m) => PAY.copy(t, m) });
 const PAY = window.KahyaOdeme({ ornek, can, KUTU, DUY, KAM, HES, API, api, post, toast, openDlg, closeDlg, ic, esc, $, $$, fd, once, readPhoto, fileToCsv, dFull, dShort, dkey, first, ago, hm, initials, empty, showLogin });
 const ARA = window.KahyaArama({ ...ortak, empty, key: f => NOT.key(f), notu: f => NOT.serit(f), telYaz: p => HES.telYaz(p) });
-const KAPI = window.KahyaKapi({ can, notu: f => NOT.serit(f), api, post, toast, openDlg, closeDlg, ic, esc, $, $$, once, notify, view: () => view, me: () => me, saat: hm, clearGuest: () => { const f = $('[data-form=guest]'); if (f) { f.reset(); $('#m-reg').innerHTML = ''; picked = null; } } });
+const KAPI = window.KahyaKapi({ can, notu: f => NOT.serit(f), api, post, toast, openDlg, closeDlg, ic, esc, $, $$, once, notify, view: () => view, me: () => me, saat: hm, clearGuest: () => { yapKapat(); const f = $('[data-form=guest]'); if (f) { f.reset(); $('#m-reg').innerHTML = ''; picked = null; } } });
 Object.assign(V, PAY.V, DUY.V, KAM.V, VAR.V, NOT.V, ARA.V);
 addEventListener('keydown', e => ARA.onKey(e));
 

@@ -22,7 +22,7 @@ V.ara = {
   update() { load().catch(() => {}); }
 };
 acts.dablok = b => { blok = b.dataset.b; draw(); };
-const cevir = tel => { if (window.KAHYA_ORNEK) return h.toast('Burası örnek sayfa, numaralar uydurma. Gerçek sitede telefon bu numarayı arar.', { ms: 8000 }); location.href = 'tel:+90' + tel; };
+const cevir = tel => { if (window.KAHYA_ORNEK && /^555000/.test(tel)) return h.toast('Bu örnek kişinin numarası uydurma, o yüzden aranmadı. Kendi numaranı eklersen telefon onu arar.', { ms: 8000 }); location.href = 'tel:+90' + tel; };
 acts.ceviri = b => cevir(b.dataset.tel);
 const ac = id => once('ara' + id, async () => {
   const r = await post('/arama/' + id), t = r.kisiler.filter(k => k.phone);
