@@ -10,11 +10,13 @@ const para = s => esc(s).replace(/\n/g, '<br>');
 const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const canPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const yerel = !!window.KAHYA_ORNEK && 'serviceWorker' in navigator && 'Notification' in window;
 let key = '', active = false;
 const closed = () => { try { return localStorage.getItem('kahya.bildirim.kapali') === '1'; } catch { return false; } };
 const bytes = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 const reg = () => Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(() => no(new Error('sw')), 8000))]);
 async function bind() {
+  if (window.KAHYA_ORNEK) { await reg(); active = true; return; }
   const r = await reg(), k = bytes(key);
   let s = await r.pushManager.getSubscription();
   // Sunucu anahtarı değiştiyse eski abonelik işe yaramaz.
@@ -30,7 +32,7 @@ const push = {
   // Girişten sonra: izin zaten varsa cihazı bu hesaba bağlar.
   async init() {
     active = false; key = '';
-    try { key = (await api('/bildirim')).key; if (key && canPush && !closed() && Notification.permission === 'granted') await bind(); } catch {}
+    try { key = (await api('/bildirim')).key; if (key && (canPush || yerel) && !closed() && Notification.permission === 'granted') await bind(); } catch {}
     (push.draw?.(), push.dlg?.());
   },
   async enable() {
@@ -43,13 +45,14 @@ const push = {
   async off() {
     if (!active) return;
     active = false;
-    try { const s = await (await reg()).pushManager.getSubscription(); if (s) await post('/bildirim/kapat', { endpoint: s.endpoint }); } catch {}
+    try { const s = await (await reg()).pushManager.getSubscription(); if (s && !yerel) await post('/bildirim/kapat', { endpoint: s.endpoint }); } catch {}
   },
   // Hesabım ekranındaki satır: [açıklama, düğme]
   row() {
+    if (active && yerel) return ['Açık. Bu tanıtım sayfasında yalnız deneme bildirimi çalışır.', sw(true)];
     if (active) return ['Işığın açık. Ödeme, dekont ve duyuru haberleri bu cihaza geliyor.', sw(true)];
     if (key && canPush && Notification.permission !== 'denied') return ['Işığın kapalı. Yenilikleri yalnız uygulamayı açınca görürsün.', sw(false)];
-    if (key && ios && !standalone()) return ['Safari’de Paylaş, Ana Ekrana Ekle. Sonra oradan açıp gir.', ''];
+    if (key && ios && !standalone()) return ['iPhone’a bildirim gelmesi için önce Kâhya’yı ana ekrana ekle.', '<button type="button" class="btn ghost sm" data-act="kur">Nasıl?</button>'];
     return [canPush && key ? 'Tarayıcı ayarlarından izin vermelisin' : 'Bu cihazda kullanılamıyor', ''];
   },
   // Hesabım çizimindeki pencere: yalnız bildirimi açabilecekken kapalıysa söner.
@@ -61,7 +64,7 @@ const push = {
     if (hid || closed() || !key || active) return '';
     const x = `<button type="button" class="iconbtn" data-act="pushx" aria-label="Kapat">${ic('x')}</button>`;
     if (push.wants()) return `<section class="card pushc"><span class="pi">${ic('bell')}</span><div class="tx"><b>Bildirimleri aç</b><span>Yeni ödeme ve duyuru gelince telefonuna haber gelsin.</span></div>${x}<button type="button" class="btn" data-act="pushon">Aç</button></section>`;
-    if (ios && !standalone()) return `<section class="card pushc"><span class="pi">${ic('bell')}</span><div class="tx"><b>Telefonuna bildirim gelsin</b><span>Safari’de Paylaş düğmesine bas, “Ana Ekrana Ekle”yi seç. Sonra ana ekrandaki Kâhya’yı aç, kullanıcı adınla gir ve bildirimleri aç.</span></div>${x}</section>`;
+    if (ios && !standalone()) return `<section class="card pushc"><span class="pi">${ic('bell')}</span><div class="tx"><b>Telefonuna bildirim gelsin</b><span>Bunun için Kâhya’yı ana ekranına ekle. Dört adımda nasıl yapılacağını gösterelim.</span></div>${x}<button type="button" class="btn" data-act="kur">Nasıl yapılır?</button></section>`;
     return '';
   }
 };
@@ -69,13 +72,15 @@ acts.pushon = () => once('push', push.enable);
 acts.pushoff = () => once('push', async () => { try { localStorage.setItem('kahya.bildirim.kapali', '1'); } catch {} await push.off(); toast('Bu cihazda bildirimler kapandı'); (push.draw?.(), push.dlg?.()); });
 // Bildirimler penceresinin altındaki cihaz ayarı. Liste kutu.js'te.
 push.cihaz = () => `<details class="kt-c" ${active ? '' : 'open'}><summary>${active ? 'Bu cihazda bildirimler açık' : 'Bu cihaza haber gelsin'}</summary><div id="bil"></div>
-    <div class="k-tel"><b>Telefonuna da gelsin</b><ol><li>Bu adresi telefonunda aç.</li><li>iPhone: Safari’de Paylaş, “Ana Ekrana Ekle”. Android: Chrome menüsünde “Ana ekrana ekle”.</li><li>Ana ekrandaki Kâhya’yı aç, kendi hesabınla gir ve bu pencereden bildirimi aç.</li></ol></div></details>`;
+    <div class="k-tel"><b>Telefonuna da gelsin</b><ol><li>Bu adresi telefonunda aç.</li><li>iPhone: Safari’de Paylaş, “Ana Ekrana Ekle”. Android: Chrome menüsünde “Ana ekrana ekle”.</li><li>Ana ekrandaki Kâhya’yı aç, kendi hesabınla gir ve bu pencereden bildirimi aç.</li></ol><button type="button" class="lnk" data-act="kur">Resimli anlatımı aç</button></div></details>`;
 push.dlg = () => {
   if (!$('#bil')) return;
   const [note, btn] = push.row();
-  $('#bil').innerHTML = `<div class="hs" style="border:0"><div class="tx"><b>Bu cihaz</b><span>${active ? 'Açık. Kâhya kapalıyken de haber gelir.' : btn ? 'Kapalı. Açınca Kâhya kapalıyken de haber gelir.' : esc(note)}</span></div>${btn}</div>${active ? '<button type="button" class="btn ghost" data-act="pushdene">Deneme bildirimi gönder</button>' : ''}`;
+  $('#bil').innerHTML = `<div class="hs" style="border:0"><div class="tx"><b>Bu cihaz</b><span>${active ? (window.KAHYA_ORNEK ? 'Açık. Bu tanıtım sayfasında yalnız deneme bildirimi çalışır.' : 'Açık. Kâhya kapalıyken de haber gelir.') : /kur/.test(btn) || window.KAHYA_ORNEK ? esc(note) : btn ? 'Kapalı. Açınca Kâhya kapalıyken de haber gelir.' : esc(note)}</span></div>${btn}</div>${active ? '<button type="button" class="btn ghost" data-act="pushdene">Deneme bildirimi gönder</button>' : ''}`;
 };
-acts.pushdene = () => once('dene', async () => { const r = await post('/bildirim/dene'); toast(r.giden ? `Deneme ${r.giden} cihazına gönderildi` : r.cihaz ? 'Bildirim servisi cevap vermedi, birazdan tekrar dene' : 'Bu hesapta bildirimi açık cihaz yok', { hot: !r.giden }); });
+acts.pushdene = () => once('dene', async () => {
+  if (yerel) { toast('Bildirim 3 saniye sonra gelecek'); await new Promise(r => setTimeout(r, 3000)); try { await (await reg()).showNotification('Kâhya', { body: 'Deneme bildirimi. Bu cihaza haber geliyor.', icon: 'static/icon-192.png', tag: 'deneme' }); } catch { toast('Bildirim gösterilemedi', { hot: true }); } return; }
+  const r = await post('/bildirim/dene'); toast(r.giden ? `Deneme ${r.giden} cihazına gönderildi` : r.cihaz ? 'Bildirim servisi cevap vermedi, birazdan tekrar dene' : 'Bu hesapta bildirimi açık cihaz yok', { hot: !r.giden }); });
 acts.pushx = () => { try { localStorage.setItem('kahya.bildirim', 'x'); } catch {} (push.draw?.(), push.dlg?.()); };
 
 // ==================== YÖNETİM ====================

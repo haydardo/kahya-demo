@@ -115,7 +115,7 @@ const openTasks = () => (S?.tasks || []).filter(t => t.status === 'open');
 const today = () => S?.today || dkey(Date.now());
 
 function birak() { oturum++; es?.close(); es = null; clearTimeout(refreshT); me = null; S = null; }
-async function enter() { birak(); me = await api('/me'); if (me.ilkSifre) return HES.ilk(me, enter); if (me.resident) return PAY.startResident(); return startApp(); }
+async function enter() { birak(); me = await api('/me'); if (me.ilkSifre) return HES.ilk(me, enter); KUR.sor(); if (me.resident) return PAY.startResident(); return startApp(); }
 async function boot() {
   const inv = location.hash.match(/^#davet=([\w-]+)$/);
   if (inv) { birak(); PAY.stopResident(); return PAY.invite(inv[1], enter); }
@@ -123,6 +123,7 @@ async function boot() {
   if (!r || r.status === 401) return showLogin();
   me = r.data;
   if (me.ilkSifre) return HES.ilk(me, enter);
+  KUR.sor();
   if (me.resident) return PAY.startResident();
   await startApp();
 }
@@ -137,7 +138,7 @@ ${[[50, 110, 120, 260, '#F5F6FA', 16], [190, 40, 140, 330, '#fff', 18], [350, 13
 <circle cx="24" cy="338" r="26" fill="#2E8B57"/><circle cx="52" cy="348" r="18" fill="#3E9E66"/><circle cx="602" cy="336" r="28" fill="#2E8B57"/><circle cx="628" cy="348" r="18" fill="#3E9E66"/><rect x="0" y="366" width="640" height="6" fill="#14249A"/></svg>`;
 async function showLogin(err = '') {
   birak(); const kim = oturum;
-  PAY.stopResident(); closeDlg(); KAPI.reset(); KUTU.reset(); KAM.reset(); VAR.reset(); NOT.reset(); ARA.reset(); HES.reset();
+  PAY.stopResident(); closeDlg(); KUR.reset(); KAPI.reset(); KUTU.reset(); KAM.reset(); VAR.reset(); NOT.reset(); ARA.reset(); HES.reset();
   const info = await fetch(API + '/info').then(r => r.json()).catch(() => ({ site: { name: document.body.dataset.site, info: '' } }));
   if (oturum !== kim) return;
   const site = info.site || {};
@@ -828,11 +829,12 @@ document.addEventListener('click', e => {
     dlgx: closeDlg,
     yap: () => yapAc($$('#view [data-yap]').filter(x => x.dataset.yap)[+b.dataset.i]),
     yapgit: () => { const v = b.dataset.v; const ac = () => yapAc($('#view [data-yap]')); if (view === v) return ac(); addEventListener('hashchange', () => setTimeout(ac), { once: true }); go(v); },
+    kur: () => { closeMore(); yapKapat(); return KUR.acts.kur(); },
     more: () => {
       closeMore();
       const sc = document.createElement('div'); sc.className = 'scrim'; sc.onclick = closeMore;
       const m = document.createElement('div'); m.className = 'more'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Diğer bölümler');
-      m.innerHTML = '<div class="more-h"><b>Diğer bölümler</b><button type="button" class="iconbtn" data-act="morex" aria-label="Kapat">' + ic('x') + '</button></div><div class="more-l">' + navList().filter(n => !tabList().some(t => t[0] === n[0])).map(([k, l, i]) => `<a href="#${k}" ${view === k ? 'class="on" aria-current="page"' : ''}>${ic(i)}<span>${l}</span></a>`).join('') + `<button type="button" class="ma" data-act="bildirim">${ic('bell')}<span>Bildirimler</span></button></div>` + `<button type="button" class="ma cikis" data-act="logout">${ic('logout')}Çıkış yap (${esc(first(me.name))})</button>`;
+      m.innerHTML = '<div class="more-h"><b>Diğer bölümler</b><button type="button" class="iconbtn" data-act="morex" aria-label="Kapat">' + ic('x') + '</button></div><div class="more-l">' + navList().filter(n => !tabList().some(t => t[0] === n[0])).map(([k, l, i]) => `<a href="#${k}" ${view === k ? 'class="on" aria-current="page"' : ''}>${ic(i)}<span>${l}</span></a>`).join('') + `<button type="button" class="ma" data-act="bildirim">${ic('bell')}<span>Bildirimler</span></button>${KUR.olur() ? `<button type="button" class="ma" data-act="kur">${ic('phone')}<span>Ana ekrana ekle</span></button>` : ''}</div>` + `<button type="button" class="ma cikis" data-act="logout">${ic('logout')}Çıkış yap (${esc(first(me.name))})</button>`;
       document.body.append(sc, m);
     },
     morex: closeMore,
@@ -851,7 +853,7 @@ document.addEventListener('click', e => {
     spin: () => openDlg(`<form class="dl f" data-form="pin" data-id="${id}"><div class="dl-h"><h2>${esc(b.dataset.n)} için yeni şifre</h2><button type="button" class="iconbtn" data-act="dlgx" aria-label="Kapat">${ic('x')}</button></div><label class="l">Yeni şifre<input name="password" type="text" required minlength="6" maxlength="72" autocomplete="new-password" placeholder="en az 6 karakter"></label><div class="small mute">Bu kişinin açık oturumları kapanır, yeni şifreyle tekrar girer.</div><div class="dl-f"><button type="button" class="btn ghost" data-act="dlgx">Vazgeç</button><button class="btn">Kaydet</button></div></form>`),
     syetki: () => yetkiDlg(id),
     sact: () => once('sa' + id, async () => { await api(`/staff/${id}`, { method: 'PUT', body: { active: b.dataset.on === '1' } }); V.ekip.update(); })
-  }[a] || (PAY.acts[a] && (() => PAY.acts[a](b, id))) || (DUY.acts[a] && (() => DUY.acts[a](b, id))) || (KAPI.acts[a] && (() => KAPI.acts[a](b, id))) || (KAM.acts[a] && (() => KAM.acts[a](b, id))) || [VAR, NOT, ARA, HES, KUTU].filter(m => m.acts[a]).map(m => () => m.acts[a](b, id))[0];
+  }[a] || (PAY.acts[a] && (() => PAY.acts[a](b, id))) || (DUY.acts[a] && (() => DUY.acts[a](b, id))) || (KAPI.acts[a] && (() => KAPI.acts[a](b, id))) || (KAM.acts[a] && (() => KAM.acts[a](b, id))) || [VAR, NOT, ARA, HES, KUTU, KUR].filter(m => m.acts[a]).map(m => () => m.acts[a](b, id))[0];
   // İstek hataları api() içinde zaten ekrana yazılır.
   if (run) { e.preventDefault(); Promise.resolve(run()).catch(() => {}); }
 });
@@ -945,6 +947,7 @@ const ornek = (baslik, [h, ...l]) => `<div class="ornek"><span>${baslik}</span><
 const ortak = { ornek, can, api, post, toast, openDlg, closeDlg, ic, esc, $, $$, once, fd, first, initials, me: () => me };
 const KUTU = window.KahyaKutu({ ...ortak, ago, saat: hm, empty, cihaz: () => (me.resident ? '' : DUY.push.cihaz()), cihazCiz: () => DUY.push.dlg() });
 const VAR = window.KahyaVardiya({ ...ortak, fileToCsv, excel: () => HES, zil: () => KUTU.zil() }), NOT = window.KahyaNot({ ...ortak, saat: hm, ago, empty });
+const KUR = window.KahyaKur({ ic, esc, toast });
 const HES = window.KahyaHesap({ ...ortak, fileToCsv, reload: () => { if (view === 'daireler') V.daireler.update(true); }, copy: (t, m) => PAY.copy(t, m) });
 const PAY = window.KahyaOdeme({ ornek, can, KUTU, DUY, KAM, HES, API, api, post, toast, openDlg, closeDlg, ic, esc, $, $$, fd, once, readPhoto, fileToCsv, dFull, dShort, dkey, first, ago, hm, initials, empty, showLogin });
 const ARA = window.KahyaArama({ ...ortak, empty, key: f => NOT.key(f), notu: f => NOT.serit(f), telYaz: p => HES.telYaz(p) });
