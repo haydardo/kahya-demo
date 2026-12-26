@@ -7,6 +7,13 @@ let K = { list: [], bloklar: [], bagli: false }, sel = 0, el = null, player = nu
 
 // ---------- oynatıcı: gelen parçaları canlı uca yakın oynatır ----------
 function play(video, id, state) {
+  // Tanıtım sayfasında sunucu yok: kısa örnek video döner, saate göre ilerlemiş yerden başlar.
+  const film = window.KAHYA_KAMERA?.(id);
+  if (film) {
+    video.loop = true; video.onloadedmetadata = () => { video.currentTime = Date.now() / 1000 % video.duration; };
+    video.onplaying = () => state(''); video.onerror = () => state('Görüntü gelmiyor'); video.src = film; video.play().catch(() => {});
+    return { id, stop() { video.onloadedmetadata = video.onplaying = video.onerror = null; video.removeAttribute('src'); video.load(); } };
+  }
   const MS = window.ManagedMediaSource || window.MediaSource; let ac = null, dead = false, retry = 0, timer = null, seen = 0, dog = null;
   const again = msg => { if (dead) return; state(msg); clearTimeout(timer); timer = setTimeout(run, Math.min(15000, 2000 * 2 ** retry++)); };
   async function run() {

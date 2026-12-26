@@ -545,10 +545,4 @@ dialog:has(.vp),dialog:has(.vp-k){width:min(760px,96vw)}.vp-p{border:1px solid v
   .r2,.report section{break-inside:avoid}
   .chart i,.bar i,.stackbar div,.legend i,.rhead .k i{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
-
-.demo-bar{position:sticky;top:0;z-index:60;display:flex;gap:10px;align-items:center;justify-content:center;height:34px;padding:0 10px;white-space:nowrap;overflow:hidden;background:#FFF3C4;color:#5A4500;font-size:13px;line-height:1.35;text-align:center}
-.demo-bar button{border:1px solid #D9B94A;background:#fff;color:#5A4500;border-radius:8px;padding:3px 10px;font:inherit;font-weight:600;cursor:pointer}
-@media print{.demo-bar{display:none}}
-.demo-bar span{overflow:hidden;text-overflow:ellipsis}
-.demo-bar~#root .login,.demo-bar~#root .lg-art{min-height:calc(100dvh - 34px)}@media (max-width:960px){.demo-bar~#root .lg-art{min-height:0}}
-.demo-bar button{padding:2px 8px;font-size:12px}
+@media (min-width:961px){.hesaplar~#root .login,.hesaplar~#root .lg-art{min-height:calc(100dvh - 44px)}}
