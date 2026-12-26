@@ -47,7 +47,8 @@ function open(c, fresh = true) {
     dlg = document.createElement('dialog'); dlg.id = 'kapi'; document.body.append(dlg);
     // close olayı gecikmeli gelir: arada yeni soru açıldıysa ona dokunma.
     dlg.addEventListener('close', () => { if (!dlg.open) cur = null; });
-    dlg.addEventListener('change', e => { if (e.target.name === 'k-s') cur.hours = +e.target.value; if (e.target.name === 'k-d') { cur.sel = +e.target.value; $('#k-go').textContent = goText(); } });
+    dlg.addEventListener('change', e => { if (e.target.name === 'k-s') cur.hours = +e.target.value; if (e.target.name === 'k-d') { cur.sel = +e.target.value; $('#k-go').textContent = goText(); notla(); } });
+    dlg.addEventListener('input', e => { if (e.target.id === 'k-flat') notla(); });
     dlg.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input:not([type=radio])')) { e.preventDefault(); $('#k-go').click(); } });
   }
   draw(fresh);
@@ -70,10 +71,13 @@ function draw(fresh) {
   dlg.setAttribute('aria-labelledby', 'k-h');
   dlg.innerHTML = `<div class="kp ${near ? 'yakin' : ''} ${fresh ? 'yak' : ''}"><div class="kp-s"><div class="genis">${sahne(835, 900, 846, lit, c.bloklar, false, 'kg1')}</div><div class="dar">${near ? sahne(390, 430, 410, lit, c.bloklar, true, 'kg2') : sahne(390, 350, 332, lit, c.bloklar, false, 'kg2')}</div>
     <div class="kp-u"><button type="button" class="kp-b" data-act="kx" aria-label="Misafir araçlara dön">${ic('back')}<span>Misafir araçlar</span></button><span class="plate lg"><span>${esc(c.plate)}</span></span></div></div>
-    <div class="kp-f"><span class="plate lg"><span>${esc(c.plate)}</span></span><h1 id="k-h" tabindex="-1">${head}</h1>${body}<div class="k-err" role="alert" id="k-err"></div>
+    <div class="kp-f"><span class="plate lg"><span>${esc(c.plate)}</span></span><h1 id="k-h" tabindex="-1">${head}</h1><div id="k-not" aria-live="polite"></div>${body}<div class="k-err" role="alert" id="k-err"></div>
     <div class="k-a"><button type="button" class="btn" id="k-go" data-act="kgo">${esc(goText())}</button>${no}</div>${c.id ? `<div class="mute small">Kamera ${saat(c.t)} okudu.${wait ? ` Sırada ${wait} araç daha var.` : ''}</div>` : ''}</div></div>`;
+  notla();
   if (dlg.open) odak();
 }
+// Seçilen dairenin güvenlik notu varsa sorunun altında görünür.
+const notla = () => { const b = $('#k-not'); if (b) b.innerHTML = h.notu(cur.step === 'cikis' ? '' : cur.step === 'yeni' ? $('#k-flat').value : cur.visits[cur.sel]?.flat); };
 const odak = () => $(cur.step === 'yeni' ? '#k-flat' : '#k-h').focus({ preventScroll: true });
 const close = () => { if (dlg?.open) dlg.close(); };
 const next = () => { close(); load(); };
@@ -99,10 +103,10 @@ acts.ksil = b => once('kapi', async () => { await post(`/guests/gecis/${b.datase
 // Güvenliğin ekranı kendiliğinden açılır. Yönetici başka bir işteyken ya da biri yazı yazarken araya girmez, altta haber çıkar.
 function canPop() {
   const a = document.activeElement;
-  return !dlg?.open && !$('#dlg').open && !$('.more') && !(a?.matches?.('input:not([type=checkbox]):not([type=radio]),textarea,select') && a.value) && (me().scope === 'arac' || ['bugun', 'misafir'].includes(view()));
+  return !dlg?.open && !$('#dlg').open && !$('.more') && !(a?.matches?.('input:not([type=checkbox]):not([type=radio]),textarea,select') && a.value) && ((me().role === 'Güvenlik' && !me().manager) || ['bugun', 'misafir'].includes(view()));
 }
 async function load() {
-  if (!me() || me().resident) return;
+  if (!h.can('misafir')) return;
   G = await api('/guests/gecis'); card();
   // Başka bir cihazdan cevaplandıysa bu ekrandaki soru da kapanır.
   if (cur?.id && dlg?.open && !G.bekleyen.some(p => p.id === cur.id)) { close(); toast('Bu araca başka bir ekrandan cevap verildi'); }

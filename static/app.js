@@ -55,15 +55,17 @@ const COLORS = { beyaz: '#FFFFFF', siyah: '#1B1B1F', gri: '#9AA0AE', gümüş: '
 const colorOf = c => COLORS[String(c || '').toLocaleLowerCase('tr-TR').trim()] || null;
 
 // ---------- API ----------
+// Her giriş, çıkış ve davet yeni bir oturum sayılır. Eski oturumdan geç gelen cevap yeni ekranı kapatmaz.
+let oturum = 0;
 async function api(path, opts = {}) {
   const init = { method: opts.method || 'GET', headers: {}, credentials: 'same-origin' };
   if (opts.body !== undefined) { init.headers['content-type'] = 'application/json'; init.body = JSON.stringify(opts.body); }
-  const kim = me;
+  const kim = oturum;
   let res;
   try { res = await fetch(API + path, init); }
   catch { toast('Bağlantı yok. İnternet gelince tekrar deneyin.', { hot: true }); throw new Error('offline'); }
   // Hesap değiştikten sonra gelen eski cevap yeni ekranı kapatmasın.
-  if (res.status === 401 && !opts.allow401) { if (me === kim) showLogin(); throw new Error('401'); }
+  if (res.status === 401 && !opts.allow401) { if (oturum === kim) showLogin(); throw new Error('401'); }
   const data = res.headers.get('content-type')?.includes('json') ? await res.json() : null;
   if (!res.ok && !opts.raw) { toast(data?.error || 'Bir şey ters gitti', { hot: true }); const e = new Error(data?.error || res.status); e.status = res.status; e.data = data; throw e; }
   return opts.raw ? { status: res.status, data } : data;
@@ -90,27 +92,37 @@ async function once(key, fn) { if (busy.has(key)) return; busy.add(key); try { a
 // ---------- durum ----------
 let me = null, S = null, view = 'bugun';
 const V = {};
+// Dördüncü öğe gereken yetki. 'manager' olan bölüm yalnız yöneticide.
 const NAV = [
-  ['bugun', 'Bugün', 'sun'], ['rutin', 'Rutinler', 'check'], ['isler', 'Yapılacaklar', 'list'], ['alim', 'Arıza ve alım', 'wrench'],
-  ['misafir', 'Misafir araç', 'car'], ['kameralar', 'Kameralar', 'cam2', 'kamera'], ['araclar', 'Kayıtlı araçlar', 'garage'], ['gecmis', 'Geçmiş', 'hist'], ['rapor', 'Rapor', 'chart'], ['odemeler', 'Ödemeler', 'wallet', 'manager'], ['duyurular', 'Duyurular', 'bell', 'manager'], ['daireler', 'Daireler ve sakinler', 'home', 'manager'], ['ekip', 'Ekip', 'users', 'manager']
+  ['bugun', 'Bugün', 'sun', 'isler'], ['rutin', 'Rutinler', 'check', 'isler'], ['isler', 'Yapılacaklar', 'list', 'isler'], ['alim', 'Arıza ve alım', 'wrench', 'alim'],
+  ['misafir', 'Misafir araç', 'car', 'misafir'], ['kameralar', 'Kameralar', 'cam2', 'kamera'], ['notlar', 'Daire notları', 'file', 'notlar'], ['vardiya', 'Vardiya', 'cal', 'vardiya'], ['araclar', 'Kayıtlı araçlar', 'garage', 'araclar'], ['gecmis', 'Geçmiş', 'hist', 'gecmis'], ['rapor', 'Rapor', 'chart', 'rapor'], ['odemeler', 'Ödemeler', 'wallet', 'odemeler'], ['duyurular', 'Duyurular', 'bell', 'duyurular'], ['daireler', 'Daireler ve sakinler', 'home', 'daireler'], ['ekip', 'Ekip ve yetkiler', 'users', 'manager']
 ];
 const TABS = [['bugun', 'Bugün', 'sun'], ['isler', 'İşler', 'list'], ['alim', 'Alım', 'wrench'], ['misafir', 'Misafir', 'car']];
-// Güvenlik hesabı yalnız araç bölümlerini görür (sunucu da aynı kısıtı uygular).
-const isArac = () => me?.scope === 'arac';
-const navList = () => isArac() ? NAV.filter(n => ['misafir', 'araclar', 'gecmis'].includes(n[0]) || (n[3] === 'kamera' && KAM.count())) : NAV.filter(n => !n[3] || me.manager);
-const tabList = () => isArac() ? [['misafir', 'Misafir', 'car'], ['araclar', 'Araçlar', 'garage'], ['gecmis', 'Geçmiş', 'hist']] : TABS;
+// Kişi yalnız yetkisi olan bölümleri görür (sunucu da aynı kısıtı uygular).
+const can = y => !!me && !me.resident && (me.manager || (me.yetki || []).includes(y));
+const bekci = () => me?.role === 'Güvenlik' && !can('isler');
+const navList = () => {
+  const l = NAV.filter(([k, , , y]) => (k === 'vardiya' ? can(y) || me.role === 'Güvenlik' : y === 'manager' ? me.manager : can(y) && (y !== 'kamera' || me.manager || KAM.count()))).map(n => (n[0] === 'vardiya' && !can('vardiya') ? ['vardiya', 'Vardiyam', 'cal'] : n));
+  return l.length ? l : [['bos', 'Başlangıç', 'home']];
+};
+const KISA = { misafir: 'Misafir', kameralar: 'Kamera', araclar: 'Araçlar', notlar: 'Notlar', isler: 'İşler', alim: 'Alım', daireler: 'Daireler' };
+/** Telefonda alttaki en çok dört bölüm. */
+const tabList = () => { const n = navList(), sira = bekci() ? ['misafir', 'kameralar', 'notlar', 'vardiya'] : TABS.map(t => t[0]); return [...sira.map(k => n.find(x => x[0] === k)).filter(Boolean), ...n.filter(x => !sira.includes(x[0]))].slice(0, 4).map(([k, l, i]) => [k, KISA[k] || l, i]); };
+V.bos = { html: () => `<section class="card">${empty('lock', 'Hesabına henüz bir bölüm açılmamış. Site yöneticinden yetki iste.')}</section>` };
 const overs = () => (S?.guests || []).filter(g => !g.t_out && g.end < Date.now());
 const inside = () => (S?.guests || []).filter(g => !g.t_out);
 const openTasks = () => (S?.tasks || []).filter(t => t.status === 'open');
 const today = () => S?.today || dkey(Date.now());
 
-async function enter() { me = await api('/me'); if (me.resident) return PAY.startResident(); return startApp(); }
+function birak() { oturum++; es?.close(); es = null; clearTimeout(refreshT); me = null; S = null; }
+async function enter() { birak(); me = await api('/me'); if (me.ilkSifre) return HES.ilk(me, enter); if (me.resident) return PAY.startResident(); return startApp(); }
 async function boot() {
   const inv = location.hash.match(/^#davet=([\w-]+)$/);
-  if (inv) return PAY.invite(inv[1], enter);
+  if (inv) { birak(); PAY.stopResident(); return PAY.invite(inv[1], enter); }
   const r = await api('/me', { allow401: true, raw: true }).catch(() => null);
   if (!r || r.status === 401) return showLogin();
   me = r.data;
+  if (me.ilkSifre) return HES.ilk(me, enter);
   if (me.resident) return PAY.startResident();
   await startApp();
 }
@@ -124,10 +136,10 @@ ${[[50, 110, 120, 260, '#F5F6FA', 16], [190, 40, 140, 330, '#fff', 18], [350, 13
 <g font-family="Plus Jakarta Sans,sans-serif" font-weight="800" font-size="15" text-anchor="middle" fill="#2A44E8">${[[102, 134, 'A'], [252, 66, 'B'], [398, 154, 'C'], [516, 114, 'D']].map(([x, y, l]) => `<circle cx="${x}" cy="${y}" r="14" fill="#fff"/><text x="${x}" y="${y + 5}">${l}</text>`).join('')}</g>
 <circle cx="24" cy="338" r="26" fill="#2E8B57"/><circle cx="52" cy="348" r="18" fill="#3E9E66"/><circle cx="602" cy="336" r="28" fill="#2E8B57"/><circle cx="628" cy="348" r="18" fill="#3E9E66"/><rect x="0" y="366" width="640" height="6" fill="#14249A"/></svg>`;
 async function showLogin(err = '') {
-  if (es) { es.close(); es = null; }
-  PAY.stopResident(); closeDlg(); KAPI.reset(); KAM.reset();
-  me = null; S = null;
+  birak(); const kim = oturum;
+  PAY.stopResident(); closeDlg(); KAPI.reset(); KUTU.reset(); KAM.reset(); VAR.reset(); NOT.reset(); HES.reset();
   const info = await fetch(API + '/info').then(r => r.json()).catch(() => ({ site: { name: document.body.dataset.site, info: '' } }));
+  if (oturum !== kim) return;
   const site = info.site || {};
   let last = '';
   try { last = localStorage.getItem('kahya.user') || ''; } catch {}
@@ -202,10 +214,10 @@ async function startApp() {
   </div>`;
   DUY.push.draw = () => { const s = $('#notif span'); if (s) s.textContent = DUY.push.isActive() ? 'Bildirimler açık' : DUY.push.wants() ? 'Bildirimleri aç' : 'Bildirimler'; };
   DUY.push.init();
-  await Promise.all([refresh(true), KAM.load().catch(() => {})]);
+  await Promise.all([refresh(true), can('kamera') ? KAM.load().catch(() => {}) : 0]);
   connect();
   route();
-  KAPI.load().catch(() => {});
+  if (can('misafir')) KAPI.load().catch(() => {}); NOT.load().catch(() => {}); KUTU.load().catch(() => {});
 }
 
 function connect() {
@@ -213,7 +225,9 @@ function connect() {
   es = new EventSource(API + '/events');
   es.onmessage = e => {
     const m = JSON.parse(e.data);
-    KAPI.onEvent(m); KAM.onEvent(m);
+    KAPI.onEvent(m); KAM.onEvent(m); VAR.onEvent(m); NOT.onEvent(m); KUTU.onEvent(m);
+    // Yetkim değişti: menüyü ve ekranı yeni yetkiyle yeniden kur.
+    if (m.type === 'yetki' && m.kisi === me.id) { closeDlg(); toast('Yetkilerin güncellendi'); enter().catch(() => {}); }
     if (m.type === 'change') { clearTimeout(refreshT); refreshT = setTimeout(() => refresh(), 250); }
     if (m.type === 'overdue') {
       const text = `${m.plate}: ${hrs(m.hours)} saatlik süre doldu · ${m.flat}`;
@@ -240,7 +254,7 @@ async function refresh(firstLoad) {
 function go(v) { location.hash = v; }
 function route() {
   let h = location.hash.slice(1);
-  if (!V[h] || !navList().some(n => n[0] === h)) h = isArac() ? 'misafir' : 'bugun';
+  if (!V[h] || !navList().some(n => n[0] === h)) h = bekci() && can('misafir') ? 'misafir' : navList()[0][0];
   if (view !== h) KAM.unmount();
   view = h;
   closeMore();
@@ -250,7 +264,7 @@ function route() {
   window.scrollTo(0, 0);
 }
 
-const TITLES = { bugun: null, rutin: 'Günlük rutinler', isler: 'Yapılacaklar', alim: 'Arıza ve alım', misafir: 'Misafir araçlar', araclar: 'Kayıtlı araçlar', gecmis: 'Geçmiş', rapor: 'Rapor', ekip: 'Ekip ve site', kameralar: 'Kameralar', odemeler: 'Ödemeler', daireler: 'Daireler ve sakinler', duyurular: 'Duyurular' };
+const TITLES = { bugun: null, rutin: 'Günlük rutinler', isler: 'Yapılacaklar', alim: 'Arıza ve alım', misafir: 'Misafir araçlar', araclar: 'Kayıtlı araçlar', gecmis: 'Geçmiş', rapor: 'Rapor', ekip: 'Ekip ve yetkiler', bos: 'Hoş geldin', kameralar: 'Kameralar', notlar: 'Daire notları', vardiya: 'Güvenlik vardiyası', odemeler: 'Ödemeler', daireler: 'Daireler ve sakinler', duyurular: 'Duyurular' };
 function chrome() {
   if (!S || !me) return;
   const nRut = S.routines.filter(r => !r.done).length, ov = overs().length, nT = openTasks().length;
@@ -258,13 +272,13 @@ function chrome() {
   $('#nav').innerHTML = navList().map(([k, l, i]) => `<a href="#${k}" class="${view === k ? 'on' : ''}" ${view === k ? 'aria-current="page"' : ''}>${ic(i)}<span class="grow">${l}</span>${badge[k] ? `<span class="badge ${badge[k][1] || ''}">${badge[k][0]}</span>` : ''}</a>`).join('');
   $('#tabs').innerHTML = tabList().map(([k, l, i]) => `<a href="#${k}" class="${view === k ? 'on' : ''}">${ic(i)}<span>${l}</span>${k === 'misafir' && ov ? `<em>${ov}</em>` : ''}</a>`).join('') + `<button type="button" data-act="more" class="${tabList().some(t => t[0] === view) ? '' : 'on'}">${ic('menu')}<span>Diğer</span></button>`;
   const hello = 'Merhaba, ' + first(me.name);
-  const title = TITLES[view] || hello;
-  $('#top').innerHTML = `<div class="t"><div class="d">${esc(dLong(Date.now()))}</div><h1>${esc(title)}</h1></div>${topActions()}`;
-  $('#mhead').innerHTML = `<div><div class="d">${esc(view === 'bugun' ? dLong(Date.now()) : document.body.dataset.site)}</div><h1>${esc(title)}</h1></div><span class="av" style="background:${esc(me.color)};width:40px;height:40px">${esc(initials(me.name))}</span>`;
+  const title = view === 'vardiya' && !can('vardiya') ? 'Vardiyam' : TITLES[view] || hello;
+  $('#top').innerHTML = `<div class="t"><div class="d">${esc(dLong(Date.now()))}</div><h1>${esc(title)}</h1></div>${topActions()}${KUTU.zil()}`;
+  $('#mhead').innerHTML = `<div><div class="d">${esc(view === 'bugun' ? dLong(Date.now()) : document.body.dataset.site)}</div><h1>${esc(title)}</h1></div>${KUTU.zil('sag')}<span class="av" style="background:${esc(me.color)};width:40px;height:40px">${esc(initials(me.name))}</span>`;
   $('#alerts').innerHTML = view === 'rapor' ? '' : overs().map(g => `<div class="alert" role="alert"><span class="ic">${ic('clock')}</span><div class="tx"><b>${esc(g.plate)} için ${hrs(g.hours)} saatlik süre <span data-since="${g.end}">${dur(Date.now() - g.end)}</span> önce doldu</b><span>${esc(g.flat)}${g.host ? ' · ' + esc(g.host) : ''} · giriş ${hm(g.t_in)}</span></div>${view === 'misafir' ? `<button type="button" class="btn sm" data-act="gout" data-id="${g.id}">Çıkış yaptı</button>` : '<a class="btn sm" href="#misafir">Araca bak</a>'}</div>`).join('');
 }
 function topActions() {
-  if (view === 'bugun') return `<a class="btn ghost" href="#misafir">${ic('car')}Araç girişi</a><a class="btn" href="#alim">${ic('plus')}Yeni alım</a>`;
+  if (view === 'bugun') return `${can('misafir') ? `<a class="btn ghost" href="#misafir">${ic('car')}Araç girişi</a>` : ''}${can('alim') ? `<a class="btn" href="#alim">${ic('plus')}Yeni alım</a>` : ''}`;
   return '';
 }
 
@@ -319,11 +333,11 @@ V.bugun = {
     <div class="grid2">
       <section class="card"><div class="card-h"><h2>Günlük rutinler</h2><a href="#rutin">Tümü</a></div><div id="b-p"></div><div class="rows" id="b-r"></div></section>
       <div class="stack">
-        <section class="card"><div class="card-h"><h2>Misafir araçlar</h2><a class="btn ghost sm" href="#misafir">Araç girişi</a></div><div class="glist" id="b-g"></div></section>
+        <section class="card" ${can('misafir') ? '' : 'hidden'}><div class="card-h"><h2>Misafir araçlar</h2><a class="btn ghost sm" href="#misafir">Araç girişi</a></div><div class="glist" id="b-g"></div></section>
         <section class="card"><div class="card-h"><h2>Sıradaki işler</h2><a href="#isler">İş ekle</a></div><div class="rows" id="b-t"></div></section>
       </div>
     </div>
-    <section><div class="card-h"><div><h2>Son satın almalar</h2><div class="mute small">Bir parça istendiğinde önce buraya bakın</div></div><a href="#alim">Tüm kayıtlar</a></div><div class="cards" id="b-a"></div></section>`,
+    <section ${can('alim') ? '' : 'hidden'}><div class="card-h"><div><h2>Son satın almalar</h2><div class="mute small">Bir parça istendiğinde önce buraya bakın</div></div><a href="#alim">Tüm kayıtlar</a></div><div class="cards" id="b-a"></div></section>`,
   update() {
     const n = S.routines.filter(r => r.done).length, tot = S.routines.length, pct = tot ? Math.round(n / tot * 100) : 0;
     const next = S.routines.find(r => !r.done);
@@ -333,7 +347,7 @@ V.bugun = {
       { h: 'isler', l: 'Açık iş', v: openTasks().length, u: '', p: Math.min(100, openTasks().length * 10), c: late ? late + ' gecikme' : '', warn: late, s: late ? `${late} iş gecikti` : 'Geciken iş yok' },
       { h: 'misafir', l: 'Misafir araç', v: inside().length, u: ' içeride', p: inside().length ? 100 : 0, c: ov ? ov + ' aşım' : '', hot: ov, s: ov ? `${ov} araç süresini aştı` : 'Süre aşımı yok' },
       { h: 'alim', l: 'Bu ay harcama', v: Math.round(S.month.spend).toLocaleString('tr-TR'), u: ' ₺', p: 0, c: S.month.repeats ? S.month.repeats + ' tekrar' : '', warn: S.month.repeats, s: `${S.month.count} alım${S.month.repeats ? ' · ' + S.month.repeats + ' tekrar alım' : ''}` }
-    ].map(k => `<a class="kpi ${k.hot ? 'hot' : ''}" href="#${k.h}"><div class="l"><span>${k.l}</span>${k.c ? `<span class="chip ${k.hot || k.warn ? 'a' : 'b'}">${k.c}</span>` : ''}</div><div class="v">${k.v}<small>${k.u}</small></div>${k.h === 'alim' ? '' : `<div class="bar"><i style="width:${k.p}%"></i></div>`}<div class="s">${k.s}</div></a>`).join('');
+    ].filter(k => can({ rutin: 'isler' }[k.h] || k.h)).map(k => `<a class="kpi ${k.hot ? 'hot' : ''}" href="#${k.h}"><div class="l"><span>${k.l}</span>${k.c ? `<span class="chip ${k.hot || k.warn ? 'a' : 'b'}">${k.c}</span>` : ''}</div><div class="v">${k.v}<small>${k.u}</small></div>${k.h === 'alim' ? '' : `<div class="bar"><i style="width:${k.p}%"></i></div>`}<div class="s">${k.s}</div></a>`).join('');
     $('#b-p').innerHTML = `<div class="prog"><div class="bar"><i style="width:${pct}%"></i></div><b>%${pct}</b></div>`;
     const rs = [...S.routines].sort((a, b) => !!a.done - !!b.done || a.time.localeCompare(b.time));
     $('#b-r').innerHTML = rs.map(r => routineRow(r)).join('') || empty('check', 'Henüz rutin yok. Rutinler bölümünden ekleyin.');
@@ -456,6 +470,7 @@ V.misafir = {
       <form class="f" data-form="guest">
         <div class="fr"><label class="l">Plaka<input name="plate" id="m-plate" class="platein" required maxlength="12" autocomplete="off" placeholder="34 ABC 123"></label><label class="l">Gittiği daire<input name="flat" required maxlength="60" placeholder="B blok 12"></label></div>
         <div id="m-reg"></div>
+        <div id="m-not" aria-live="polite"></div>
         <label class="l">Ev sahibi<input name="host" maxlength="60" placeholder="İsteğe bağlı"></label>
         <div class="l" id="m-hl">Kaç saat kalacak</div>
         <div class="seg" role="group" aria-labelledby="m-hl" id="m-h">${[1, 2, 3, 5, 8].map(h => `<button type="button" data-act="hrs" data-h="${h}" aria-pressed="${h === hoursPick}">${h} sa</button>`).join('')}</div>
@@ -648,10 +663,10 @@ V.gecmis = {
   kind: '', events: [], more: false,
   html() {
     return `<div class="split"><section class="main card">
-      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:6px"><label class="search" style="flex:1 1 260px">${ic('search')}<input id="h-q" type="search" placeholder="${isArac() ? 'Plaka ya da daire ara…' : 'Plaka, parça, kişi ara…'}" aria-label="Geçmişte ara"></label>
-      <div class="seg" role="group" aria-label="Tür" id="h-k">${(isArac() ? [['', 'Hepsi'], ['misafir', 'Misafir'], ['araç', 'Araç']] : [['', 'Hepsi'], ['rutin', 'Rutin'], ['iş', 'İş'], ['alım', 'Alım'], ['misafir', 'Misafir'], ['araç', 'Araç'], ...(me.manager ? [['ödeme', 'Ödeme'], ['duyuru', 'Duyuru'], ['kamera', 'Kamera']] : [])]).map(([k, l]) => `<button type="button" data-act="hkind" data-k="${k}" aria-pressed="${this.kind === k}">${l}</button>`).join('')}</div></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:6px"><label class="search" style="flex:1 1 260px">${ic('search')}<input id="h-q" type="search" placeholder="${can('alim') ? 'Plaka, parça, kişi ara…' : 'Geçmişte ara…'}" aria-label="Geçmişte ara"></label>
+      <div class="seg" role="group" aria-label="Tür" id="h-k">${[['', 'Hepsi'], ...[['rutin', 'Rutin', 'isler'], ['iş', 'İş', 'isler'], ['alım', 'Alım', 'alim'], ['misafir', 'Misafir', 'misafir'], ['araç', 'Araç', 'araclar'], ['ödeme', 'Ödeme', 'odemeler'], ['duyuru', 'Duyuru', 'duyurular']].filter(k => can(k[2])), ...(me.manager ? [['ekip', 'Ekip'], ['kamera', 'Kamera']] : [])].map(([k, l]) => `<button type="button" data-act="hkind" data-k="${k}" aria-pressed="${this.kind === k}">${l}</button>`).join('')}</div></div>
       <div id="h-l"></div><div id="h-m" style="text-align:center;margin-top:14px"></div></section>
-      ${isArac() ? '<aside class="aside card"><h2 style="margin-bottom:8px">Araç hareketleri</h2><div class="mute small">Misafir araç girişleri, çıkışları, süre aşımları ve kayıtlı araç değişiklikleri burada kalır. Plakayla arayabilirsin.</div></aside>' : `<aside class="aside card"><h2 style="margin-bottom:8px">Kim, ne zaman, ne yaptı</h2><div class="mute small">Her tik, iş, alım ve araç hareketi burada kalır. Belli bir dönemi yönetime göstermek için Rapor bölümünden tarih aralığı seçip PDF indirin.</div><a class="btn ghost sm" style="margin-top:12px" href="#rapor">${ic('chart')}Rapora git</a></aside>`}</div>`;
+      ${bekci() ? '<aside class="aside card"><h2 style="margin-bottom:8px">Araç hareketleri</h2><div class="mute small">Misafir araç girişleri, çıkışları, süre aşımları ve kayıtlı araç değişiklikleri burada kalır. Plakayla arayabilirsin.</div></aside>' : `<aside class="aside card"><h2 style="margin-bottom:8px">Kim, ne zaman, ne yaptı</h2><div class="mute small">Her tik, iş, alım ve araç hareketi burada kalır. Belli bir dönemi yönetime göstermek için Rapor bölümünden tarih aralığı seçip PDF indirin.</div><a class="btn ghost sm" style="margin-top:12px" href="#rapor">${ic('chart')}Rapora git</a></aside>`}</div>`;
   },
   async update(fromRefresh, append) {
     const q = $('#h-q')?.value || '';
@@ -727,6 +742,16 @@ V.rapor = {
 };
 
 // ---------- EKİP ----------
+let E = null; // ekip listesi ve yetki tanımları
+function yetkiDlg(id) {
+  const s = E.staff.find(x => x.id === +id);
+  openDlg(`<form class="dl f" data-form="yetki" data-id="${id}"><div class="dl-h"><h2>${esc(s.name)} neleri yapabilsin?</h2><button type="button" class="iconbtn" data-act="dlgx" aria-label="Kapat">${ic('x')}</button></div>
+    <label class="l">Görev<select name="role" id="y-rol">${E.roles.map(r => `<option ${r === s.role ? 'selected' : ''}>${r}</option>`).join('')}</select></label>
+    <label class="y-y yon"><span><b>Yönetici</b><small>Her şeyi yapar. Ekibi ve yetkileri de o değiştirir.</small></span><input type="checkbox" class="anahtar" role="switch" name="manager" id="y-yon" ${s.is_manager ? 'checked' : ''}></label>
+    <fieldset class="y-l" id="y-l" ${s.is_manager ? 'disabled' : ''}><legend>Bölümler</legend>${E.yetkiler.map(y => `<label class="y-y"><span><b>${esc(y.ad)}</b><small>${esc(y.not)}</small></span><input type="checkbox" class="anahtar" role="switch" name="y" value="${y.id}" ${s.is_manager || s.yetki.includes(y.id) ? 'checked' : ''}></label>`).join('')}</fieldset>
+    <div class="dl-f y-f"><button type="button" class="btn ghost" data-act="dlgx">Vazgeç</button><button class="btn">Kaydet</button></div></form>`);
+}
+const yetkiSec = l => $$('#y-l [name=y]').forEach(x => { x.checked = l.includes(x.value); });
 V.ekip = {
   html: () => `<div class="grid2">
     <section class="card"><div class="card-h"><h2>Ekip</h2></div><div class="rows" id="e-l"></div></section>
@@ -736,16 +761,18 @@ V.ekip = {
         <div class="fr"><label class="l">Kullanıcı adı<input name="username" required minlength="3" maxlength="32" pattern="[A-Za-z0-9._\\-]{3,32}" autocapitalize="none" autocomplete="off" placeholder="örn. ahmet"></label><label class="l">Şifre<input name="password" type="text" required minlength="6" maxlength="72" autocomplete="new-password" placeholder="en az 6 karakter"></label></div>
         <label class="l">Görev<select name="role"><option>Teknik</option><option>Güvenlik</option><option>Bahçe</option><option>Temizlik</option><option>Yönetim</option></select></label>
         <div class="small mute">Kullanıcı adı ve şifreyi kişiye kendin ilet. Şifreyi sonra “Şifre yenile” ile değiştirebilirsin.</div>
-        <label class="l" style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" name="manager" style="width:22px;min-height:22px"> Yönetici (ekip ve Dayzip aktarımı)</label>
+        <label class="l" style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" name="manager" style="width:22px;min-height:22px"> Yönetici (her şeyi yapar)</label>
+        <div class="small mute">Yönetici değilse yetkileri görevine göre gelir, ekledikten sonra “Yetkiler” ile değiştirirsin.</div>
         <button class="btn">${ic('plus')}Ekle</button></form></section>
       <section class="card"><h2 style="margin-bottom:12px">Site bilgisi</h2>
         <form class="f" data-form="site"><label class="l">Site adı<input name="name" required maxlength="80" value="${esc(document.body.dataset.site)}"></label>
         <button class="btn ghost">Kaydet</button></form></section>
     </div></div>`,
   async update() {
-    const r = await api('/staff');
+    const r = E = await api('/staff');
     $('#e-l').innerHTML = r.staff.map(s => `<div class="row ${s.active ? '' : 'done'}"><span class="av" style="background:${esc(s.color)}">${esc(initials(s.name))}</span>
-      <div class="tx"><div class="t1">${esc(s.name)}</div><div class="t2">${esc(s.username || '')} · ${esc(s.role)}${s.is_manager ? ' · yönetici' : ''}${s.active ? '' : ' · çıkarıldı'}</div></div>
+      <div class="tx"><div class="t1">${esc(s.name)}</div><div class="t2">${esc(s.username || '')} · ${esc(s.role)}${s.is_manager ? ' · yönetici' : ` · ${s.yetki.length} bölüm${s.ozel ? ', özel' : ''}`}${s.active ? '' : ' · çıkarıldı'}</div></div>
+      ${s.active ? `<button type="button" class="btn ghost sm" data-act="syetki" data-id="${s.id}">Yetkiler</button>` : ''}
       <button type="button" class="btn ghost sm" data-act="spin" data-id="${s.id}" data-n="${esc(s.name)}">Şifre yenile</button>
       <button type="button" class="btn ghost sm" data-act="sact" data-id="${s.id}" data-on="${s.active ? 0 : 1}">${s.active ? 'Çıkar' : 'Geri al'}</button></div>`).join('');
   }
@@ -772,7 +799,7 @@ document.addEventListener('click', e => {
     gext: () => once('ge' + id, async () => { await post(`/guests/${id}/extend`, { hours: 1 }); toast('Süre 1 saat uzatıldı'); }),
     hrs: () => { hoursPick = +b.dataset.h; $$('#m-h button').forEach(x => x.setAttribute('aria-pressed', x === b)); $('#m-save').textContent = `Girişi kaydet · ${hoursPick} saat sonra uyar`; },
     forceguest: () => submitGuest(true),
-    visit: () => { const v = visits[+b.dataset.i], f = $('[data-form=guest]'); f.flat.value = v.flat; f.host.value = v.host; picked = { plate: f.plate.value, flat: v.flat, host: v.host }; $('#m-reg').innerHTML = `<div class="small mute" role="status">${esc(v.flat)} seçildi. Kaç saat kalacağını seçip kaydedin.</div>`; },
+    visit: () => { const v = visits[+b.dataset.i], f = $('[data-form=guest]'); f.flat.value = v.flat; f.host.value = v.host; NOT.ipucu(); picked = { plate: f.plate.value, flat: v.flat, host: v.host }; $('#m-reg').innerHTML = `<div class="small mute" role="status">${esc(v.flat)} seçildi. Kaç saat kalacağını seçip kaydedin.</div>`; },
     visitno: () => { const f = $('[data-form=guest]'); $('#m-reg').innerHTML = ''; f.flat.value = ''; f.flat.focus(); },
     zoom: () => openDlg(`<img class="big" src="${esc(b.dataset.src)}" alt="Kayıt fotoğrafı"><div class="dl-f" style="padding:12px"><button type="button" class="btn ghost sm" data-act="dlgx">Kapat</button></div>`),
     dlgx: closeDlg,
@@ -796,8 +823,9 @@ document.addEventListener('click', e => {
     rpre: () => { const R = V.rapor; R.preset = b.dataset.k; [R.from, R.to] = PRESETS[R.preset](); $('#r-from').value = R.from; $('#r-to').value = R.to; $$('[data-act=rpre]').forEach(x => x.setAttribute('aria-pressed', x === b)); R.update(); },
     rprint: () => window.print(),
     spin: () => openDlg(`<form class="dl f" data-form="pin" data-id="${id}"><div class="dl-h"><h2>${esc(b.dataset.n)} için yeni şifre</h2><button type="button" class="iconbtn" data-act="dlgx" aria-label="Kapat">${ic('x')}</button></div><label class="l">Yeni şifre<input name="password" type="text" required minlength="6" maxlength="72" autocomplete="new-password" placeholder="en az 6 karakter"></label><div class="small mute">Bu kişinin açık oturumları kapanır, yeni şifreyle tekrar girer.</div><div class="dl-f"><button type="button" class="btn ghost" data-act="dlgx">Vazgeç</button><button class="btn">Kaydet</button></div></form>`),
+    syetki: () => yetkiDlg(id),
     sact: () => once('sa' + id, async () => { await api(`/staff/${id}`, { method: 'PUT', body: { active: b.dataset.on === '1' } }); V.ekip.update(); })
-  }[a] || (PAY.acts[a] && (() => PAY.acts[a](b, id))) || (DUY.acts[a] && (() => DUY.acts[a](b, id))) || (KAPI.acts[a] && (() => KAPI.acts[a](b, id))) || (KAM.acts[a] && (() => KAM.acts[a](b, id)));
+  }[a] || (PAY.acts[a] && (() => PAY.acts[a](b, id))) || (DUY.acts[a] && (() => DUY.acts[a](b, id))) || (KAPI.acts[a] && (() => KAPI.acts[a](b, id))) || (KAM.acts[a] && (() => KAM.acts[a](b, id))) || [VAR, NOT, HES, KUTU].filter(m => m.acts[a]).map(m => () => m.acts[a](b, id))[0];
   // İstek hataları api() içinde zaten ekrana yazılır.
   if (run) { e.preventDefault(); Promise.resolve(run()).catch(() => {}); }
 });
@@ -811,7 +839,7 @@ async function submitGuest(force) {
   if (r.status === 409 && r.data?.vehicle) { $('#m-reg').innerHTML = vehicleCard(r.data.vehicle, [], true); return; }
   if (r.status !== 200) return toast(r.data?.error || 'Kaydedilemedi', { hot: true });
   toast(`${body.plate.toLocaleUpperCase('tr-TR')} kaydedildi, ${hoursPick} saat sonra uyarı gelecek`);
-  f.reset(); $('#m-reg').innerHTML = ''; picked = null;
+  f.reset(); $('#m-reg').innerHTML = ''; NOT.ipucu(); picked = null;
 }
 document.addEventListener('submit', async e => {
   const f = e.target.closest('form[data-form]');
@@ -823,7 +851,7 @@ document.addEventListener('submit', async e => {
     if (PAY.forms[kind]) await PAY.forms[kind](f);
     if (DUY.forms[kind]) await DUY.forms[kind](f);
     if (KAPI.forms[kind]) await KAPI.forms[kind](f);
-    if (KAM.forms[kind]) await KAM.forms[kind](f);
+    for (const m of [KAM, VAR, NOT, HES]) if (m.forms[kind]) await m.forms[kind](f);
     if (kind === 'routine') { await post('/routines', fd(f)); f.reset(); toast('Rutin eklendi'); }
     if (kind === 'task') { const b = fd(f); await post('/tasks', b); f.reset(); $('#t-who').value = me.name; f.due.value = dkey(Date.now() + D); toast('İş eklendi' + (b.assignee ? ', ' + first(b.assignee) + ' görecek' : '')); }
     if (kind === 'part') { await post('/parts', { ...fd(f), photo: photoData || undefined }); f.reset(); photoData = ''; $('#a-dup').innerHTML = ''; $('#a-ph .pi').innerHTML = ic('cam'); $('#a-ph b').textContent = 'Fotoğraf çek'; toast('Alım kaydedildi'); }
@@ -834,13 +862,18 @@ document.addEventListener('submit', async e => {
       const r = await post('/vehicles/import', { csv: csvText, map: m });
       closeDlg(); V.araclar.last = r; if (view === 'araclar') $('#v-imp').innerHTML = importSummary(r);
     }
-    if (kind === 'staff') { const b = fd(f); await post('/staff', { ...b, manager: !!b.manager }); f.reset(); toast('Ekibe eklendi'); V.ekip.update(); }
+    if (kind === 'staff') { const b = fd(f), { id } = await post('/staff', { ...b, manager: !!b.manager }); f.reset(); await V.ekip.update(); toast('Ekibe eklendi', b.manager ? {} : { ms: 9000, action: { label: 'Yetkilerini ayarla', run: () => yetkiDlg(id) } }); }
+    if (kind === 'yetki') {
+      const m = f.manager.checked, body = { role: f.role.value, manager: m };
+      if (!m) body.yetki = $$('#y-l [name=y]:checked').map(x => x.value);
+      await api('/staff/' + f.dataset.id, { method: 'PUT', body }); closeDlg(); toast('Yetkiler kaydedildi'); if (view === 'ekip') V.ekip.update();
+    }
     if (kind === 'pin') { await api(`/staff/${f.dataset.id}`, { method: 'PUT', body: { password: f.password.value } }); closeDlg(); toast('Şifre yenilendi'); }
     if (kind === 'site') { await api('/site', { method: 'PUT', body: fd(f) }); document.body.dataset.site = f.name.value; toast('Site adı kaydedildi'); }
   } catch {} finally { if (btn) btn.disabled = false; }
 });
 document.addEventListener('input', e => {
-  PAY.onInput(e);
+  PAY.onInput(e); NOT.onInput(e); VAR.onInput(e);
   const id = e.target.id;
   if (id === 'a-q') { clearTimeout(dupT); dupT = setTimeout(() => V.alim.update(true), 250); }
   if (id === 'a-name') { clearTimeout(dupT); dupT = setTimeout(dupCheck, 300); }
@@ -849,8 +882,11 @@ document.addEventListener('input', e => {
   if (id === 'h-q') { clearTimeout(plateT); plateT = setTimeout(() => V.gecmis.update(), 250); }
 });
 document.addEventListener('change', async e => {
-  PAY.onChange(e).catch(() => {}); DUY.onChange(e);
+  PAY.onChange(e).catch(() => {}); DUY.onChange(e); VAR.onChange(e);
   const id = e.target.id;
+  // Görev değişince o görevin olağan bölümleri seçilir, sonra tek tek değiştirilebilir.
+  if (id === 'y-rol' && !$('#y-yon').checked) yetkiSec(E.varsayilan[e.target.value]);
+  if (id === 'y-yon') { const on = e.target.checked; $('#y-l').disabled = on; if (on) yetkiSec(E.yetkiler.map(y => y.id)); }
   if (id === 'a-file' && e.target.files[0]) {
     try { photoData = await readPhoto(e.target.files[0]); $('#a-ph .pi').innerHTML = `<img src="${photoData}" alt="Seçilen fotoğraf">`; $('#a-ph b').textContent = 'Fotoğraf eklendi, değiştirmek için dokunun'; }
     catch { toast('Fotoğraf okunamadı', { hot: true }); }
@@ -870,14 +906,21 @@ setInterval(() => {
   const newly = inside().filter(g => g.end < now && !$('#alerts').innerHTML.includes(esc(g.plate)));
   if (newly.length) { chrome(); V[view]?.update?.(true); }
 }, 15000);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && me) me.resident ? PAY.reload() : (refresh(), KAPI.load().catch(() => {})); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && me && !me.ilkSifre) KUTU.load().catch(() => {});
+  if (document.visibilityState === 'visible' && me) me.resident ? PAY.reload() : (refresh(), can('misafir') && KAPI.load().catch(() => {})); });
 
 addEventListener('hashchange', () => { if (/^#davet=/.test(location.hash)) return boot(); if (me) me.resident ? PAY.goTab() : route(); });
 const DUY = window.KahyaDuyuru({ API, api, post, toast, openDlg, closeDlg, ic, esc, $, $$, fd, once, readPhoto, dFull, dkey, empty });
-const KAM = window.KahyaKamera({ API, api, post, toast, openDlg, closeDlg, ic, esc, $, $$, once, me: () => me, saat: hm, refreshNav: () => { if (S && me && !me.resident) chrome(); } });
-const PAY = window.KahyaOdeme({ DUY, KAM, API, api, post, toast, openDlg, closeDlg, ic, esc, $, $$, fd, once, readPhoto, fileToCsv, dFull, dShort, dkey, first, ago, hm, initials, empty, showLogin });
-const KAPI = window.KahyaKapi({ api, post, toast, openDlg, closeDlg, ic, esc, $, $$, once, notify, view: () => view, me: () => me, saat: hm, clearGuest: () => { const f = $('[data-form=guest]'); if (f) { f.reset(); $('#m-reg').innerHTML = ''; picked = null; } } });
-Object.assign(V, PAY.V, DUY.V, KAM.V);
+const KAM = window.KahyaKamera({ can, API, api, post, toast, openDlg, closeDlg, ic, esc, $, $$, once, me: () => me, saat: hm, refreshNav: () => { if (S && me && !me.resident) chrome(); } });
+/** Excel'in nasıl görünmesi gerektiğini gösteren küçük tablo. */
+const ornek = (baslik, [h, ...l]) => `<div class="ornek"><span>${baslik}</span><div class="scroll"><table><thead><tr>${h.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${l.map(x => `<tr>${x.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`;
+const ortak = { ornek, can, api, post, toast, openDlg, closeDlg, ic, esc, $, $$, once, fd, first, initials, me: () => me };
+const KUTU = window.KahyaKutu({ ...ortak, ago, saat: hm, empty, cihaz: () => (me.resident ? '' : DUY.push.cihaz()), cihazCiz: () => DUY.push.dlg() });
+const VAR = window.KahyaVardiya({ ...ortak, fileToCsv, excel: () => HES, zil: () => KUTU.zil() }), NOT = window.KahyaNot({ ...ortak, saat: hm, ago, empty });
+const HES = window.KahyaHesap({ ...ortak, fileToCsv, reload: () => { if (view === 'daireler') V.daireler.update(true); }, copy: (t, m) => PAY.copy(t, m) });
+const PAY = window.KahyaOdeme({ ornek, can, KUTU, DUY, KAM, HES, API, api, post, toast, openDlg, closeDlg, ic, esc, $, $$, fd, once, readPhoto, fileToCsv, dFull, dShort, dkey, first, ago, hm, initials, empty, showLogin });
+const KAPI = window.KahyaKapi({ can, notu: f => NOT.serit(f), api, post, toast, openDlg, closeDlg, ic, esc, $, $$, once, notify, view: () => view, me: () => me, saat: hm, clearGuest: () => { const f = $('[data-form=guest]'); if (f) { f.reset(); $('#m-reg').innerHTML = ''; picked = null; } } });
+Object.assign(V, PAY.V, DUY.V, KAM.V, VAR.V, NOT.V);
 
 // Tanıtım şeridi: örnek hesaplar, dokununca o hesapla girilir.
 if (document.body.dataset.tanitim) {

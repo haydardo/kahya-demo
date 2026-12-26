@@ -1,7 +1,7 @@
 'use strict';
 // Sakin ekranı, davet, yönetimin Ödemeler ve Daireler bölümleri. app.js yardımcıları h ile gelir.
 window.KahyaOdeme = h => {
-const { API, api, post, toast, openDlg, closeDlg, ic, esc, $, $$, fd, once, readPhoto, fileToCsv, dFull, dShort, dkey, first, empty, DUY, KAM } = h;
+const { API, api, post, toast, openDlg, closeDlg, ic, esc, $, $$, fd, once, readPhoto, fileToCsv, dFull, dShort, dkey, first, empty, DUY, KAM, HES, KUTU } = h;
 const tl = k => (k / 100).toLocaleString('tr-TR', { minimumFractionDigits: k % 100 ? 2 : 0, maximumFractionDigits: 2 }) + ' ₺';
 const tl0 = k => tl(Math.round(k / 100) * 100);
 const ibanFmt = s => String(s || '').replace(/(.{4})/g, '$1 ').trim();
@@ -39,7 +39,7 @@ async function startResident() {
 function stopResident() { es?.close(); es = null; D = null; }
 async function loadRes() {
   const old = D;
-  [D] = await Promise.all([api('/sakin/ozet'), RD.load(), KAM.load().catch(() => {})]);
+  [D] = await Promise.all([api('/sakin/ozet'), RD.load(), KAM.load().catch(() => {}), KUTU.load().catch(() => {})]);
   if (old) {
     // Bir dekont birkaç borcu kapsayabilir, tek uyarı çıkar.
     const was = D.charges.filter(c => old.charges.find(x => x.id === c.id)?.status === 'pending'), msg = (l, one, many) => (l.length > 1 ? `${l.length} ${many}` : `${l[0].name} ${one}`);
@@ -53,7 +53,7 @@ const sumOf = l => l.reduce((a, c) => a + c.amount, 0);
 const groups = () => { const g = new Map(); for (const c of D.charges.filter(c => c.status === 'open')) { const k = c.iban + '|' + c.payee; if (!g.has(k)) g.set(k, []); g.get(k).push(c); } return [...g.entries()].map(([key, list]) => ({ key, list, sel: list.filter(c => !off.has(c.id)) })); };
 const group = () => { const g = groups(); return g[gi] || g[0]; };
 const descOf = g => `${D.flat} ${g.sel.map(c => c.name).join(', ')}`.slice(0, 140);
-const rhead = (h1, cls = '') => `<header class="rh ${cls}"><div><div class="d">${esc(document.body.dataset.site)} · ${esc(D.flat)}</div><h1>${esc(h1)}</h1></div><a href="#hesap" class="rav" aria-label="Hesabım">${esc(h.initials(D.name))}</a></header>`;
+const rhead = (h1, cls = '') => `<header class="rh ${cls}"><div><div class="d">${esc(document.body.dataset.site)} · ${esc(D.flat)}</div><h1>${esc(h1)}</h1></div>${KUTU.zil()}<a href="#hesap" class="rav" aria-label="Hesabım">${esc(h.initials(D.name))}</a></header>`;
 const rback = (h1, sub, to) => `<header class="rb"><a href="#${to}" aria-label="Geri">${ic('back')}</a><div><h1>${esc(h1)}</h1><div class="d">${esc(sub)}</div></div></header>`;
 const lateOf = c => c.status === 'open' && c.due < D.today;
 const dueText = c => c.rejected ? 'Dekont reddedildi' : lateOf(c) ? `Son günü geçti: ${dDay(c.due)}` : `Son gün ${dDay(c.due)}`;
@@ -322,13 +322,16 @@ acts.oturk = (b, id) => once('tur' + id, async () => { await api('/odeme/tur/' +
 let FD = null, fq = '';
 V.daireler = {
   html: () => `<div class="split"><section class="main card"><div class="card-h"><h2>Daireler</h2><span class="mute small" id="f-n"></span></div><label class="search" style="margin-bottom:8px">${ic('search')}<input id="f-q" type="search" placeholder="Daire ya da sakin ara" aria-label="Daire ya da sakin ara" autocomplete="off" value="${esc(fq)}"></label><div class="rows" id="f-l"></div></section>
-    <aside class="aside stack"><section class="card"><h2 style="margin-bottom:12px">Daire ekle</h2><form class="f" data-form="daire"><div class="fr"><label class="l">Blok<input name="block" maxlength="20" placeholder="B"></label><label class="l">Daire no<input name="no" required maxlength="12" placeholder="12 ya da 1-40"></label><label class="l">Tipi<select name="type_id" id="f-t"></select></label></div><div class="small mute">Sırayla giden daireleri “1-40” yazarak tek seferde ekleyebilirsiniz.</div><button class="btn">${ic('plus')}Ekle</button></form></section>
-    <section class="card"><h2 style="margin-bottom:6px">Excel’den yükle</h2><div class="small mute" style="margin-bottom:12px">“Blok”, “Daire No” ve “Tip” sütunları olan bir Excel ya da CSV seçin. Var olan daire iki kez eklenmez.</div><label class="btn ghost" style="width:100%">${ic('down')}Dosya seç<input type="file" id="f-file" accept=".xlsx,.xls,.csv,text/csv" hidden></label></section></aside></div>`,
+    <aside class="aside stack"><section class="card"><h2 style="margin-bottom:12px">Elle daire ekle</h2><form class="f" data-form="daire"><div class="fr"><label class="l">Blok<input name="block" maxlength="20" placeholder="B"></label><label class="l">Daire no<input name="no" required maxlength="12" placeholder="12 ya da 1-40"></label><label class="l">Tipi<select name="type_id" id="f-t"></select></label></div><div class="small mute">Sırayla giden daireleri “1-40” yazarak tek seferde ekleyebilirsiniz.</div><button class="btn">${ic('plus')}Ekle</button></form></section>
+    <section class="card exc"><h2>Daireleri Excel’den ekle</h2><p class="mute">Sitedeki bütün daireleri tek seferde ekler. Aidat her daireye tipine göre yazıldığı için hangi dairenin 1+1, hangisinin 2+1 olduğu burada belli olur.</p>
+      ${h.ornek('Excel’in şöyle olmalı:', [['Blok', 'Daire No', 'Tip'], ['B', '12', '1+1'], ['B', '13', '2+1']])}
+      <label class="btn" style="width:100%">${ic('up')}Daire listesini yükle<input type="file" id="f-file" accept=".xlsx,.xls,.csv,text/csv" hidden></label><button type="button" class="lnk" data-act="dairornek">Boş Excel’i indir</button></section><section class="card exc" id="hs-k"></section></aside></div>`,
   async update(fromRefresh) {
     if (fromRefresh && $('#f-l')?.contains(document.activeElement) && document.activeElement.tagName === 'SELECT') return;
     FD = await api('/daireler');
     if (!$('#f-l')) return;
     if (!fromRefresh) $('#f-t').innerHTML = typeOpts(null);
+    $('#hs-k').innerHTML = HES.card(FD.flats);
     drawFlats();
   }
 };
@@ -337,7 +340,7 @@ const nk = s => String(s).toLocaleLowerCase('tr-TR').replace(/blok|[\s\-/]/g, ''
 function drawFlats() {
   const q = nk(fq), l = FD.flats.filter(f => !q || nk(f.label).includes(q) || f.residents.some(r => nk(r.name).includes(q)));
   $('#f-n').textContent = `${FD.flats.length} daire · ${FD.flats.filter(f => f.residents.some(r => r.username)).length} dairede açık hesap`;
-  $('#f-l').innerHTML = l.map(f => `<div class="row" style="flex-wrap:wrap"><div class="tx" style="flex:1 1 150px"><div class="t1">${esc(f.label)}</div><div class="t2 ${f.debt ? 'late' : ''}">${f.debt ? 'Borç ' + tl(f.debt) : 'Borcu yok'}</div></div>
+  $('#f-l').innerHTML = l.map(f => `<div class="row" style="flex-wrap:wrap"><div class="tx" style="flex:1 1 150px"><div class="t1">${esc(f.label)}</div>${f.debt === null ? '' : `<div class="t2 ${f.debt ? 'late' : ''}">${f.debt ? 'Borç ' + tl(f.debt) : 'Borcu yok'}</div>`}</div>
     <select data-ft="${f.id}" aria-label="${esc(f.label)} tipi" style="flex:0 0 112px">${typeOpts(f.type_id)}</select>
     <div style="display:flex;gap:6px;flex-wrap:wrap;flex:1 1 200px;justify-content:flex-end">${f.residents.map(r => `<button type="button" class="btn ghost sm" data-act="sakin" data-id="${r.id}">${esc(r.name)}${r.username ? '' : ` <span class="chip ${r.invited ? 'b' : 'a'}">${r.invited ? 'davetli' : 'davet et'}</span>`}</button>`).join('')}<button type="button" class="btn ghost sm" data-act="sakinekle" data-id="${f.id}" aria-label="${esc(f.label)} için sakin ekle">${ic('plus')}Sakin</button>${f.residents.length || f.debt ? '' : `<button type="button" class="iconbtn" data-act="dairesil" data-id="${f.id}" aria-label="${esc(f.label)} dairesini sil">${ic('trash')}</button>`}</div></div>`).join('') || empty('home', FD.flats.length ? 'Bu aramaya uyan daire yok' : 'Henüz daire yok. Yandan ekleyin ya da Excel’den yükleyin.');
 }
@@ -352,7 +355,7 @@ acts.linkkop = () => copy($('#d-link').value, 'Davet bağlantısı kopyalandı')
 forms.sakin = async f => { const name = f.elements.name.value, r = await post('/sakinler', { flat_id: +f.dataset.id, name }); linkDlg(name, r.token); V.daireler.update(true); };
 acts.sakin = (b, id) => {
   const f = FD.flats.find(x => x.residents.some(r => r.id === +id)), r = f.residents.find(x => x.id === +id);
-  openDlg(`<div class="dl"><div class="dl-h"><h2>${esc(r.name)}</h2><button type="button" class="iconbtn" data-act="dlgx" aria-label="Kapat">${ic('x')}</button></div><div>${esc(f.label)} · ${r.username ? `kullanıcı adı: ${esc(r.username)}` : 'hesabını henüz açmadı'}</div><div class="small mute">${r.username ? 'Şifresini unuttuysa yeni bağlantı oluşturun. ' : ''}Taşındıysa hesabını kapatın. Dairenin ödeme geçmişi silinmez.</div><div class="dl-f"><button type="button" class="btn ghost" style="margin-right:auto;color:var(--acc-d)" data-act="sakinsil" data-id="${id}">Hesabı kapat</button><button type="button" class="btn" data-act="davet" data-id="${id}">${r.username ? 'Şifre yenileme bağlantısı' : 'Yeni davet bağlantısı'}</button></div></div>`);
+  openDlg(`<div class="dl"><div class="dl-h"><h2>${esc(r.name)}</h2><button type="button" class="iconbtn" data-act="dlgx" aria-label="Kapat">${ic('x')}</button></div><div>${esc(f.label)} · ${r.username ? `kullanıcı adı: ${esc(r.username)}${r.ilk ? ', ilk şifresini henüz kullanmadı' : ''}` : 'hesabını henüz açmadı'}</div><form class="f" data-form="stel" data-id="${id}"><label class="l">Cep telefonu<span style="display:flex;gap:8px"><input name="phone" type="tel" maxlength="20" autocomplete="off" placeholder="0555 000 00 00" value="${esc(HES.telYaz(r.phone))}" style="flex:1"><button class="btn ghost">Kaydet</button></span></label></form><div class="small mute">${r.username ? 'Şifresini unuttuysa yeni bir ilk şifre ver. ' : ''}Taşındıysa hesabını kapat. Dairenin ödeme geçmişi silinmez.</div><div class="dl-f"><button type="button" class="btn ghost" style="margin-right:auto;color:var(--acc-d)" data-act="sakinsil" data-id="${id}">Hesabı kapat</button><button type="button" class="btn ghost" data-act="davet" data-id="${id}">${r.username ? 'Şifre yenileme bağlantısı' : 'Yeni davet bağlantısı'}</button><button type="button" class="btn" data-act="sifrever" data-id="${id}">${r.username ? 'Yeni ilk şifre ver' : 'İlk şifre ver'}</button></div></div>`);
 };
 acts.davet = (b, id) => once('dv' + id, async () => { const r = await post(`/sakinler/${id}/davet`); linkDlg(r.name, r.token); });
 acts.sakinsil = (b, id) => once('ss' + id, async () => { await api('/sakinler/' + id, { method: 'DELETE' }); closeDlg(); toast('Hesap kapatıldı'); V.daireler.update(true); });
@@ -373,6 +376,7 @@ async function onChange(e) {
   if (t.dataset.ft && t.value) { await api('/daireler/' + t.dataset.ft, { method: 'PUT', body: { type_id: +t.value } }); toast('Daire tipi kaydedildi'); }
   const file = t.files?.[0];
   if (!file) return;
+  if (t.id === 'hs-file') return HES.onFile(t);
   if (t.dataset.dekont !== undefined) {
     const key = t.dataset.dekont;
     try {
@@ -401,5 +405,5 @@ async function onChange(e) {
     }
   }
 }
-return { V, acts, forms, startResident, stopResident, invite, onInput, onChange, goTab: () => { if (D) { closeDlg(); drawRes(); } }, reload: () => D && loadRes().catch(() => {}) };
+return { copy, V, acts, forms, startResident, stopResident, invite, onInput, onChange, goTab: () => { if (D) { closeDlg(); drawRes(); } }, reload: () => D && loadRes().catch(() => {}) };
 };

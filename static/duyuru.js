@@ -67,17 +67,13 @@ const push = {
 };
 acts.pushon = () => once('push', push.enable);
 acts.pushoff = () => once('push', async () => { try { localStorage.setItem('kahya.bildirim.kapali', '1'); } catch {} await push.off(); toast('Bu cihazda bildirimler kapandı'); (push.draw?.(), push.dlg?.()); });
-// Personel: bilgisayar ve telefon bildirimi tek pencerede.
-acts.bildirim = () => {
-  const draw = () => {
-    if (!$('#bil')) return;
-    const [note, btn] = push.row();
-    $('#bil').innerHTML = `<div class="hs" style="border:0"><div class="tx"><b>Bu cihaz</b><span>${active ? 'Açık. Kapıdaki kayıtsız araç ve süresi dolan misafir haberi buraya gelir.' : btn ? 'Kapalı. Açınca Kâhya kapalıyken de haber gelir.' : esc(note)}</span></div>${btn}</div>${active ? '<button type="button" class="btn ghost" data-act="pushdene">Deneme bildirimi gönder</button>' : ''}`;
-  };
-  document.querySelector('.scrim')?.click();
-  openDlg(`<div class="dl"><div class="dl-h"><h2>Bildirimler</h2><button type="button" class="iconbtn" data-act="dlgx" aria-label="Kapat">${ic('x')}</button></div><div id="bil"></div>
-    <div class="k-tel"><b>Telefonuna da gelsin</b><ol><li>Bu adresi telefonunda aç.</li><li>iPhone: Safari’de Paylaş, “Ana Ekrana Ekle”. Android: Chrome menüsünde “Ana ekrana ekle”.</li><li>Ana ekrandaki Kâhya’yı aç, kendi hesabınla gir ve bu pencereden bildirimi aç.</li></ol></div></div>`);
-  push.dlg = draw; draw();
+// Bildirimler penceresinin altındaki cihaz ayarı. Liste kutu.js'te.
+push.cihaz = () => `<details class="kt-c" ${active ? '' : 'open'}><summary>${active ? 'Bu cihazda bildirimler açık' : 'Bu cihaza haber gelsin'}</summary><div id="bil"></div>
+    <div class="k-tel"><b>Telefonuna da gelsin</b><ol><li>Bu adresi telefonunda aç.</li><li>iPhone: Safari’de Paylaş, “Ana Ekrana Ekle”. Android: Chrome menüsünde “Ana ekrana ekle”.</li><li>Ana ekrandaki Kâhya’yı aç, kendi hesabınla gir ve bu pencereden bildirimi aç.</li></ol></div></details>`;
+push.dlg = () => {
+  if (!$('#bil')) return;
+  const [note, btn] = push.row();
+  $('#bil').innerHTML = `<div class="hs" style="border:0"><div class="tx"><b>Bu cihaz</b><span>${active ? 'Açık. Kâhya kapalıyken de haber gelir.' : btn ? 'Kapalı. Açınca Kâhya kapalıyken de haber gelir.' : esc(note)}</span></div>${btn}</div>${active ? '<button type="button" class="btn ghost" data-act="pushdene">Deneme bildirimi gönder</button>' : ''}`;
 };
 acts.pushdene = () => once('dene', async () => { const r = await post('/bildirim/dene'); toast(r.giden ? `Deneme ${r.giden} cihazına gönderildi` : r.cihaz ? 'Bildirim servisi cevap vermedi, birazdan tekrar dene' : 'Bu hesapta bildirimi açık cihaz yok', { hot: !r.giden }); });
 acts.pushx = () => { try { localStorage.setItem('kahya.bildirim', 'x'); } catch {} (push.draw?.(), push.dlg?.()); };
