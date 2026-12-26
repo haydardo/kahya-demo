@@ -95,7 +95,7 @@ const V = {};
 // Dördüncü öğe gereken yetki. 'manager' olan bölüm yalnız yöneticide.
 const NAV = [
   ['bugun', 'Bugün', 'sun', 'isler'], ['rutin', 'Rutinler', 'check', 'isler'], ['isler', 'Yapılacaklar', 'list', 'isler'], ['alim', 'Arıza ve alım', 'wrench', 'alim'],
-  ['misafir', 'Misafir araç', 'car', 'misafir'], ['kameralar', 'Kameralar', 'cam2', 'kamera'], ['notlar', 'Daire notları', 'file', 'notlar'], ['vardiya', 'Vardiya', 'cal', 'vardiya'], ['araclar', 'Kayıtlı araçlar', 'garage', 'araclar'], ['gecmis', 'Geçmiş', 'hist', 'gecmis'], ['rapor', 'Rapor', 'chart', 'rapor'], ['odemeler', 'Ödemeler', 'wallet', 'odemeler'], ['duyurular', 'Duyurular', 'bell', 'duyurular'], ['daireler', 'Daireler ve sakinler', 'home', 'daireler'], ['ekip', 'Ekip ve yetkiler', 'users', 'manager']
+  ['misafir', 'Misafir araç', 'car', 'misafir'], ['ara', 'Daire ara', 'phone', 'arama'], ['kameralar', 'Kameralar', 'cam2', 'kamera'], ['notlar', 'Daire notları', 'file', 'notlar'], ['vardiya', 'Vardiya', 'cal', 'vardiya'], ['araclar', 'Kayıtlı araçlar', 'garage', 'araclar'], ['gecmis', 'Geçmiş', 'hist', 'gecmis'], ['rapor', 'Rapor', 'chart', 'rapor'], ['odemeler', 'Ödemeler', 'wallet', 'odemeler'], ['duyurular', 'Duyurular', 'bell', 'duyurular'], ['daireler', 'Daireler ve sakinler', 'home', 'daireler'], ['ekip', 'Ekip ve yetkiler', 'users', 'manager']
 ];
 const TABS = [['bugun', 'Bugün', 'sun'], ['isler', 'İşler', 'list'], ['alim', 'Alım', 'wrench'], ['misafir', 'Misafir', 'car']];
 // Kişi yalnız yetkisi olan bölümleri görür (sunucu da aynı kısıtı uygular).
@@ -105,9 +105,9 @@ const navList = () => {
   const l = NAV.filter(([k, , , y]) => (k === 'vardiya' ? can(y) || me.role === 'Güvenlik' : y === 'manager' ? me.manager : can(y) && (y !== 'kamera' || me.manager || KAM.count()))).map(n => (n[0] === 'vardiya' && !can('vardiya') ? ['vardiya', 'Vardiyam', 'cal'] : n));
   return l.length ? l : [['bos', 'Başlangıç', 'home']];
 };
-const KISA = { misafir: 'Misafir', kameralar: 'Kamera', araclar: 'Araçlar', notlar: 'Notlar', isler: 'İşler', alim: 'Alım', daireler: 'Daireler' };
+const KISA = { misafir: 'Misafir', ara: 'Daire ara', kameralar: 'Kamera', araclar: 'Araçlar', notlar: 'Notlar', isler: 'İşler', alim: 'Alım', daireler: 'Daireler' };
 /** Telefonda alttaki en çok dört bölüm. */
-const tabList = () => { const n = navList(), sira = bekci() ? ['misafir', 'kameralar', 'notlar', 'vardiya'] : TABS.map(t => t[0]); return [...sira.map(k => n.find(x => x[0] === k)).filter(Boolean), ...n.filter(x => !sira.includes(x[0]))].slice(0, 4).map(([k, l, i]) => [k, KISA[k] || l, i]); };
+const tabList = () => { const n = navList(), sira = bekci() ? ['misafir', 'ara', 'kameralar', 'vardiya', 'notlar'] : TABS.map(t => t[0]); return [...sira.map(k => n.find(x => x[0] === k)).filter(Boolean), ...n.filter(x => !sira.includes(x[0]))].slice(0, 4).map(([k, l, i]) => [k, KISA[k] || l, i]); };
 V.bos = { html: () => `<section class="card">${empty('lock', 'Hesabına henüz bir bölüm açılmamış. Site yöneticinden yetki iste.')}</section>` };
 const overs = () => (S?.guests || []).filter(g => !g.t_out && g.end < Date.now());
 const inside = () => (S?.guests || []).filter(g => !g.t_out);
@@ -137,7 +137,7 @@ ${[[50, 110, 120, 260, '#F5F6FA', 16], [190, 40, 140, 330, '#fff', 18], [350, 13
 <circle cx="24" cy="338" r="26" fill="#2E8B57"/><circle cx="52" cy="348" r="18" fill="#3E9E66"/><circle cx="602" cy="336" r="28" fill="#2E8B57"/><circle cx="628" cy="348" r="18" fill="#3E9E66"/><rect x="0" y="366" width="640" height="6" fill="#14249A"/></svg>`;
 async function showLogin(err = '') {
   birak(); const kim = oturum;
-  PAY.stopResident(); closeDlg(); KAPI.reset(); KUTU.reset(); KAM.reset(); VAR.reset(); NOT.reset(); HES.reset();
+  PAY.stopResident(); closeDlg(); KAPI.reset(); KUTU.reset(); KAM.reset(); VAR.reset(); NOT.reset(); ARA.reset(); HES.reset();
   const info = await fetch(API + '/info').then(r => r.json()).catch(() => ({ site: { name: document.body.dataset.site, info: '' } }));
   if (oturum !== kim) return;
   const site = info.site || {};
@@ -264,7 +264,7 @@ function route() {
   window.scrollTo(0, 0);
 }
 
-const TITLES = { bugun: null, rutin: 'Günlük rutinler', isler: 'Yapılacaklar', alim: 'Arıza ve alım', misafir: 'Misafir araçlar', araclar: 'Kayıtlı araçlar', gecmis: 'Geçmiş', rapor: 'Rapor', ekip: 'Ekip ve yetkiler', bos: 'Hoş geldin', kameralar: 'Kameralar', notlar: 'Daire notları', vardiya: 'Güvenlik vardiyası', odemeler: 'Ödemeler', daireler: 'Daireler ve sakinler', duyurular: 'Duyurular' };
+const TITLES = { bugun: null, rutin: 'Günlük rutinler', isler: 'Yapılacaklar', alim: 'Arıza ve alım', misafir: 'Misafir araçlar', araclar: 'Kayıtlı araçlar', gecmis: 'Geçmiş', rapor: 'Rapor', ekip: 'Ekip ve yetkiler', bos: 'Hoş geldin', kameralar: 'Kameralar', ara: 'Daire ara', notlar: 'Daire notları', vardiya: 'Güvenlik vardiyası', odemeler: 'Ödemeler', daireler: 'Daireler ve sakinler', duyurular: 'Duyurular' };
 function chrome() {
   if (!S || !me) return;
   const nRut = S.routines.filter(r => !r.done).length, ov = overs().length, nT = openTasks().length;
@@ -825,7 +825,7 @@ document.addEventListener('click', e => {
     spin: () => openDlg(`<form class="dl f" data-form="pin" data-id="${id}"><div class="dl-h"><h2>${esc(b.dataset.n)} için yeni şifre</h2><button type="button" class="iconbtn" data-act="dlgx" aria-label="Kapat">${ic('x')}</button></div><label class="l">Yeni şifre<input name="password" type="text" required minlength="6" maxlength="72" autocomplete="new-password" placeholder="en az 6 karakter"></label><div class="small mute">Bu kişinin açık oturumları kapanır, yeni şifreyle tekrar girer.</div><div class="dl-f"><button type="button" class="btn ghost" data-act="dlgx">Vazgeç</button><button class="btn">Kaydet</button></div></form>`),
     syetki: () => yetkiDlg(id),
     sact: () => once('sa' + id, async () => { await api(`/staff/${id}`, { method: 'PUT', body: { active: b.dataset.on === '1' } }); V.ekip.update(); })
-  }[a] || (PAY.acts[a] && (() => PAY.acts[a](b, id))) || (DUY.acts[a] && (() => DUY.acts[a](b, id))) || (KAPI.acts[a] && (() => KAPI.acts[a](b, id))) || (KAM.acts[a] && (() => KAM.acts[a](b, id))) || [VAR, NOT, HES, KUTU].filter(m => m.acts[a]).map(m => () => m.acts[a](b, id))[0];
+  }[a] || (PAY.acts[a] && (() => PAY.acts[a](b, id))) || (DUY.acts[a] && (() => DUY.acts[a](b, id))) || (KAPI.acts[a] && (() => KAPI.acts[a](b, id))) || (KAM.acts[a] && (() => KAM.acts[a](b, id))) || [VAR, NOT, ARA, HES, KUTU].filter(m => m.acts[a]).map(m => () => m.acts[a](b, id))[0];
   // İstek hataları api() içinde zaten ekrana yazılır.
   if (run) { e.preventDefault(); Promise.resolve(run()).catch(() => {}); }
 });
@@ -873,7 +873,7 @@ document.addEventListener('submit', async e => {
   } catch {} finally { if (btn) btn.disabled = false; }
 });
 document.addEventListener('input', e => {
-  PAY.onInput(e); NOT.onInput(e); VAR.onInput(e);
+  PAY.onInput(e); NOT.onInput(e); ARA.onInput(e); VAR.onInput(e);
   const id = e.target.id;
   if (id === 'a-q') { clearTimeout(dupT); dupT = setTimeout(() => V.alim.update(true), 250); }
   if (id === 'a-name') { clearTimeout(dupT); dupT = setTimeout(dupCheck, 300); }
@@ -919,8 +919,10 @@ const KUTU = window.KahyaKutu({ ...ortak, ago, saat: hm, empty, cihaz: () => (me
 const VAR = window.KahyaVardiya({ ...ortak, fileToCsv, excel: () => HES, zil: () => KUTU.zil() }), NOT = window.KahyaNot({ ...ortak, saat: hm, ago, empty });
 const HES = window.KahyaHesap({ ...ortak, fileToCsv, reload: () => { if (view === 'daireler') V.daireler.update(true); }, copy: (t, m) => PAY.copy(t, m) });
 const PAY = window.KahyaOdeme({ ornek, can, KUTU, DUY, KAM, HES, API, api, post, toast, openDlg, closeDlg, ic, esc, $, $$, fd, once, readPhoto, fileToCsv, dFull, dShort, dkey, first, ago, hm, initials, empty, showLogin });
+const ARA = window.KahyaArama({ ...ortak, empty, key: f => NOT.key(f), notu: f => NOT.serit(f), telYaz: p => HES.telYaz(p) });
 const KAPI = window.KahyaKapi({ can, notu: f => NOT.serit(f), api, post, toast, openDlg, closeDlg, ic, esc, $, $$, once, notify, view: () => view, me: () => me, saat: hm, clearGuest: () => { const f = $('[data-form=guest]'); if (f) { f.reset(); $('#m-reg').innerHTML = ''; picked = null; } } });
-Object.assign(V, PAY.V, DUY.V, KAM.V, VAR.V, NOT.V);
+Object.assign(V, PAY.V, DUY.V, KAM.V, VAR.V, NOT.V, ARA.V);
+addEventListener('keydown', e => ARA.onKey(e));
 
 // Tanıtım şeridi: örnek hesaplar, dokununca o hesapla girilir.
 if (document.body.dataset.tanitim) {
