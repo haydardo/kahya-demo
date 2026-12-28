@@ -330,8 +330,8 @@ acts.oturk = (b, id) => once('tur' + id, async () => { await api('/odeme/tur/' +
 // ==================== YÖNETİM: DAİRELER ====================
 let FD = null, fq = '';
 V.daireler = {
-  html: () => `<div class="split"><section class="main card"><div class="card-h"><h2>Daireler</h2><span class="mute small" id="f-n"></span></div><div class="fbar"><label class="search">${ic('search')}<input id="f-q" type="search" placeholder="Daire ya da sakin ara" aria-label="Daire ya da sakin ara" autocomplete="off" value="${esc(fq)}"></label><select id="f-h" aria-label="Daireleri daralt">${[['', 'Bütün daireler'], ['bos', 'Sakini eklenmemiş'], ['hesap', 'Hesabı açılmamış'], ['tip', 'Tipi seçilmemiş']].map(([k, l]) => `<option value="${k}" ${k === fh ? 'selected' : ''}>${l}</option>`).join('')}</select><select id="f-s" aria-label="Sıralama"><option value="">Daire sırası</option><option value="borc" ${fsira === 'borc' ? 'selected' : ''}>Borcu en yüksek</option></select></div>
-    <div class="seg kay" id="f-b" role="group" aria-label="Blok"></div><div class="seg kay od" id="f-o" role="group" aria-label="Ödeme durumu"></div><div class="small mute fozet" id="f-z" aria-live="polite"></div><div class="rows" id="f-l"></div></section>
+  html: () => `<div class="split"><section class="main card"><div class="card-h"><h2>Daireler</h2><span class="mute small" id="f-n"></span></div><div class="fbar"><label class="search">${ic('search')}<input id="f-q" type="search" placeholder="Daire ya da sakin ara" aria-label="Daire ya da sakin ara" autocomplete="off" value="${esc(fq)}"></label><select id="f-b" aria-label="Blok"></select><select id="f-s" aria-label="Sıralama"><option value="">Daire sırası</option><option value="borc" ${fsira === 'borc' ? 'selected' : ''}>Borcu en yüksek</option></select></div>
+    <div class="seg kay od" id="f-o" role="group" aria-label="Ödeme durumu"></div><div class="small mute fozet" id="f-z" aria-live="polite"></div><div class="rows" id="f-l"></div></section>
     <aside class="aside stack"><section class="card" data-yap="Daire ekle"><h2 style="margin-bottom:12px">Elle daire ekle</h2><form class="f" data-form="daire"><div class="fr"><label class="l">Blok<input name="block" maxlength="20" placeholder="B"></label><label class="l">Daire no<input name="no" required maxlength="12" placeholder="12 ya da 1-40"></label><label class="l">Tipi<select name="type_id" id="f-t"></select></label></div><div class="small mute">Sırayla giden daireleri “1-40” yazarak tek seferde ekleyebilirsiniz.</div><button class="btn">${ic('plus')}Ekle</button></form></section>
     <section class="card exc" data-yap="Daireleri Excel’den yükle"><h2>Daireleri Excel’den ekle</h2><p class="mute">Sitedeki bütün daireleri tek seferde ekler. Aidat her daireye tipine göre yazıldığı için hangi dairenin 1+1, hangisinin 2+1 olduğu burada belli olur.</p>
       ${h.ornek('Excel’in şöyle olmalı:', [['Blok', 'Daire No', 'Tip'], ['B', '12', '1+1'], ['B', '13', '2+1']])}
@@ -346,21 +346,20 @@ V.daireler = {
 };
 const typeOpts = id => `<option value="">Tip seç</option>` + FD.types.map(t => `<option value="${t.id}" ${t.id === id ? 'selected' : ''}>${esc(t.name)}</option>`).join('');
 const nk = s => String(s).toLocaleLowerCase('tr-TR').replace(/blok|[\s\-/]/g, '');
-let fblok = '', fode = '', fh = '', fsira = '', fs = 1;
+let fblok = '', fode = '', fsira = '', fs = 1;
 const ODE = [['', 'Hepsi', () => true], ['borclu', 'Ödemeyenler', f => f.debt > f.pending], ['late', 'Gecikenler', f => f.late > 0], ['pending', 'Onay bekleyenler', f => f.pending > 0], ['odedi', 'Ödeyenler', f => !f.debt && f.paid > 0]];
-const HAL = { bos: f => !f.residents.length, hesap: f => f.residents.some(r => !r.username), tip: f => !f.type_id };
 const durum = f => f.debt === null ? '' : f.late ? '<span class="chip a">Gecikti</span>' : f.debt > f.pending ? '<span class="chip">Ödenmedi</span>' : f.pending ? '<span class="chip b">Onay bekliyor</span>' : f.paid ? '<span class="chip ok">Ödedi</span>' : '<span class="chip">Borç yok</span>';
-acts.fblok = b => { fblok = b.dataset.b; fs = 1; drawFlats(); };
 acts.fode = b => { fode = b.dataset.k; fs = 1; drawFlats(); };
 acts.fsayfa = b => { fs = +b.dataset.s; drawFlats(); basa($('#f-l')?.closest('.card')); };
-acts.ftemiz = () => { fblok = fode = fh = ''; fs = 1; $('#f-h').value = ''; if (!FD.flats.some(ara())) $('#f-q').value = fq = ''; drawFlats(); };
+acts.ftemiz = () => { fblok = fode = ''; fs = 1; if (!FD.flats.some(ara())) $('#f-q').value = fq = ''; drawFlats(); };
 // "A 1" yazınca yalnız o daire gelir; tam eşleşme yoksa daire numarasında ve sakin adında aranır.
 const ara = () => { const q = nk(fq); if (!q) return () => true; const tam = FD.flats.some(f => nk(f.label) === q); return f => tam ? nk(f.label) === q : nk(f.label).includes(q) || f.residents.some(r => nk(r.name).includes(q)); };
 function drawFlats() {
   const bl = [...new Set(FD.flats.map(f => f.block))].filter(Boolean), para = FD.flats.some(f => f.debt !== null); if (!bl.includes(fblok)) fblok = ''; if (!para) fode = '';
   const dug = (act, k, v, l, on) => `<button type="button" data-act="${act}" data-${k}="${esc(v)}" aria-pressed="${on}">${l}</button>`;
-  const on = FD.flats.filter(f => (!fblok || f.block === fblok) && (!fh || HAL[fh](f))).filter(ara()), sec = ODE.find(o => o[0] === fode)[2];
-  $('#f-b').innerHTML = bl.length < 2 ? '' : dug('fblok', 'b', '', 'Bütün bloklar', !fblok) + bl.map(b => dug('fblok', 'b', b, esc(b) + ' blok', b === fblok)).join('');
+  const on = FD.flats.filter(f => !fblok || f.block === fblok).filter(ara()), sec = ODE.find(o => o[0] === fode)[2];
+  $('#f-b').hidden = bl.length < 2;
+  $('#f-b').innerHTML = ['', ...bl].map(b => `<option value="${esc(b)}" ${b === fblok ? 'selected' : ''}>${b ? esc(b) + ' blok' : 'Bütün bloklar'}</option>`).join('');
   $('#f-o').innerHTML = !para ? '' : ODE.map(([k, l, t]) => dug('fode', 'k', k, `${l} <b>${on.filter(t).length}</b>`, k === fode)).join('');
   $('#f-s').hidden = !para;
   let l = para ? on.filter(sec) : on;
@@ -409,7 +408,7 @@ async function onChange(e) {
   if (t.id === 'b-mode') modeFields();
   if (t.dataset.pick) { const id = +t.dataset.pick; t.checked ? off.delete(id) : off.add(id); drawRes(); $(`[data-pick="${id}"]`)?.focus(); }
   if (t.dataset.ft && t.value) { await api('/daireler/' + t.dataset.ft, { method: 'PUT', body: { type_id: +t.value } }); toast('Daire tipi kaydedildi'); if ($('#f-l')) V.daireler.update(true); }
-  if (t.id === 'f-h') { fh = t.value; fs = 1; drawFlats(); }
+  if (t.id === 'f-b') { fblok = t.value; fs = 1; drawFlats(); }
   if (t.id === 'f-s') { fsira = t.value; fs = 1; drawFlats(); }
   const file = t.files?.[0];
   if (!file) return;
