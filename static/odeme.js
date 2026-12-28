@@ -20,6 +20,12 @@ async function copy(text, msg) {
   toast(msg, { ms: 2500 });
 }
 const V = {}, acts = {}, forms = {};
+// Uzun listeler sayfa sayfa gösterilir, ekran uzayıp gitmez.
+const SAYFA = innerWidth < 641 ? 15 : 25;
+const sayfala = (n, s, act) => { const son = Math.ceil(n / SAYFA); if (son < 2) return '';
+  const no = [...new Set([1, s - 1, s, s + 1, son])].filter(x => x >= 1 && x <= son).sort((a, b) => a - b);
+  return `<nav class="sayfa" aria-label="Sayfalar"><span class="small mute">${(s - 1) * SAYFA + 1}-${Math.min(n, s * SAYFA)} / ${n}</span><button type="button" data-act="${act}" data-s="${s - 1}" ${s < 2 ? 'disabled' : ''}>Önceki</button>${no.map((x, i) => (i && x - no[i - 1] > 1 ? '<i>…</i>' : '') + `<button type="button" class="no" data-act="${act}" data-s="${x}" aria-label="Sayfa ${x}" ${x === s ? 'aria-current="page"' : ''}>${x}</button>`).join('')}<button type="button" data-act="${act}" data-s="${s + 1}" ${s >= son ? 'disabled' : ''}>Sonraki</button></nav>`; };
+const basa = el => { if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: 'start' }); };
 
 // ==================== SAKİN ====================
 // Adresler: #ana #ode #bekliyor #odemeler #duyuru #duyuru/<no> #hesap. Tasarım tuvalindeki "Sakin ekranları" ile aynı.
@@ -202,18 +208,18 @@ async function invite(token, done) {
 const ST = { open: ['Ödenmedi', ''], late: ['Gecikti', 'a'], pending: ['Onay bekliyor', 'b'], paid: ['Ödendi', 'ok'] };
 let A = null; // ayarlar
 V.odemeler = {
-  tab: 'borc', shown: 50, q: '', status: '', kind: '', period: '', data: null,
+  tab: 'borc', sayfa: 1, block: '', q: '', status: '', kind: '', period: '', data: null,
   html() {
     return `<div class="top" style="display:flex"><div class="seg" style="flex:1" role="group" aria-label="Bölüm">${[['borc', 'Borçlar ve onaylar'], ['ayar', 'Ödeme ayarları']].map(([k, l]) => `<button type="button" data-act="otab" data-k="${k}" aria-pressed="${this.tab === k}">${l}</button>`).join('')}</div>${this.tab === 'borc' ? `<button type="button" class="btn" data-act="oborc">${ic('plus')}Borç ekle</button>` : ''}</div><div id="o-v" class="stack"></div>`;
   },
   async update(fromRefresh) { return this.tab === 'ayar' ? (fromRefresh && $('#o-v')?.contains(document.activeElement) ? null : drawSettings()) : this.draw(); },
   async draw() {
-    const d = this.data = await api('/odeme?' + new URLSearchParams({ q: this.q, status: this.status, kind: this.kind, period: this.period }));
+    const d = this.data = await api('/odeme?' + new URLSearchParams({ q: this.q, status: this.status, kind: this.kind, period: this.period, block: this.block }));
     const box = $('#o-v');
     if (!box || this.tab !== 'borc') return;
     if (!$('#o-l')) box.innerHTML = `<div id="o-setup"></div><div class="kpis" id="o-k"></div><section class="card hide" id="o-pc"><div class="card-h"><h2>Onay bekleyen dekontlar</h2></div><div class="glist" id="o-p"></div></section>
       <section class="card"><div class="card-h"><h2>Borçlar</h2><span class="mute small" id="o-n"></span></div>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px"><label class="search" style="flex:1 1 180px">${ic('search')}<input id="o-q" type="search" placeholder="Daire ara, örn. B 12" aria-label="Daire ara" autocomplete="off"></label><select id="o-kind" aria-label="Ödeme türü" style="flex:0 1 170px"></select><select id="o-period" aria-label="Ay" style="flex:0 1 170px"></select></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px"><label class="search" style="flex:1 1 180px">${ic('search')}<input id="o-q" type="search" placeholder="Daire ara, örn. B 12" aria-label="Daire ara" autocomplete="off" value="${esc(this.q)}"></label><select id="o-blok" aria-label="Blok" style="flex:0 1 150px"></select><select id="o-kind" aria-label="Ödeme türü" style="flex:0 1 170px"></select><select id="o-period" aria-label="Ay" style="flex:0 1 170px"></select></div>
         <div class="seg kay" role="group" aria-label="Durum" id="o-s">${[['', 'Hepsi'], ['open', 'Ödenmedi'], ['late', 'Gecikti'], ['pending', 'Onay bekliyor'], ['paid', 'Ödendi']].map(([k, l]) => `<button type="button" data-act="ost" data-k="${k}" aria-pressed="${this.status === k}">${l}</button>`).join('')}</div>
         <div class="rows" id="o-l" style="margin-top:8px"></div></section>`;
     $('#o-setup').innerHTML = d.started ? '' : `<div class="alert soft"><span class="ic">${ic('list')}</span><div class="tx"><b>Aylık aidat henüz başlamadı</b><span>IBAN’ı, daire tiplerinin tutarlarını ve daireleri girip aidatı başlatın.</span></div><button type="button" class="btn sm" data-act="otab" data-k="ayar">Ayarlara git</button></div>`;
@@ -222,20 +228,23 @@ V.odemeler = {
     $('#o-p').innerHTML = d.pending.map(p => `<div class="g"><div class="gm" style="gap:2px"><div><b>${esc(p.flat)}</b> · ${esc(p.who)}</div><div class="small mute">${esc(p.charges.join(', '))} · ${esc(h.ago(p.created))}</div></div><b class="amt">${tl(p.amount)}</b>
       <div class="ga">${seeBtn(p, 'odeme/dekont')}<button type="button" class="btn ghost sm" data-act="oret" data-id="${p.id}" data-n="${esc(p.flat)}">Reddet</button><button type="button" class="btn sm" data-act="oonay" data-id="${p.id}">${ic('tick')}Onayla</button></div></div>`).join('');
     const opt = (v, l, s) => `<option value="${esc(v)}" ${String(s) === String(v) ? 'selected' : ''}>${esc(l)}</option>`;
+    $('#o-blok').hidden = d.blocks.length < 2;
+    if (document.activeElement?.id !== 'o-blok') $('#o-blok').innerHTML = opt('', 'Bütün bloklar', this.block) + d.blocks.map(b => opt(b, b + ' blok', this.block)).join('');
     if (document.activeElement?.id !== 'o-kind') $('#o-kind').innerHTML = opt('', 'Bütün türler', this.kind) + d.kinds.map(k => opt(k.id, k.name, this.kind)).join('');
     if (document.activeElement?.id !== 'o-period') $('#o-period').innerHTML = opt('', 'Bütün aylar', this.period) + d.periods.map(p => opt(p, mName(p), this.period)).join('');
     $('#o-n').textContent = d.total ? `${d.total} kayıt · ${tl(d.totalAmount)}` : '';
-    $('#o-l').innerHTML = d.charges.slice(0, this.shown).map(c => {
+    this.sayfa = Math.max(1, Math.min(this.sayfa, Math.ceil(d.charges.length / SAYFA)));
+    $('#o-l').innerHTML = d.charges.slice((this.sayfa - 1) * SAYFA, this.sayfa * SAYFA).map(c => {
       const [l, k] = ST[c.status === 'open' && c.due < d.today ? 'late' : c.status];
       return `<div class="row"><div class="tx"><div class="t1">${esc(c.flat)}</div><div class="t2">${esc(c.name)} · ${c.status === 'paid' ? `${esc(dShort(c.paid_at))}, ${esc(first(c.paid_by))}` : 'son gün ' + esc(dShort(c.due))}</div></div><b class="amt">${tl(c.amount)}</b><span class="chip ${k}">${l}</span>
         ${c.status === 'pending' ? '' : `<button type="button" class="iconbtn" data-act="ocm" data-id="${c.id}" aria-label="${esc(c.flat)} ${esc(c.name)} işlemleri">${ic('menu')}</button>`}</div>`;
-    }).join('') + (d.charges.length > this.shown ? '<div style="text-align:center;padding-top:12px"><button type="button" class="btn ghost sm" data-act="odaha">Daha fazla göster</button></div>' : d.total > d.charges.length ? `<div class="small mute" style="padding:12px 0">İlk ${d.charges.length} kayıt gösteriliyor. Ay ya da daire seçerek daraltın.</div>` : '') || empty('list', 'Bu seçime uyan borç yok');
+    }).join('') + sayfala(d.charges.length, this.sayfa, 'osayfa') + (d.total > d.charges.length ? `<div class="small mute" style="padding:12px 0">İlk ${d.charges.length} kayıt gösteriliyor. Ay ya da daire seçerek daraltın.</div>` : '') || empty('list', 'Bu seçime uyan borç yok');
   }
 };
 const O = V.odemeler, redraw = () => { $('#view').innerHTML = O.html(); return O.update(); };
-acts.odaha = () => { O.shown += 100; return O.draw(); };
+acts.osayfa = async b => { O.sayfa = +b.dataset.s; await O.draw(); basa($('#o-l')?.closest('.card')); };
 acts.otab = b => { O.tab = b.dataset.k; return redraw(); };
-acts.ost = b => { O.status = b.dataset.k; $$('#o-s button').forEach(x => x.setAttribute('aria-pressed', x === b)); return O.draw(); };
+acts.ost = b => { O.status = b.dataset.k; O.sayfa = 1; $$('#o-s button').forEach(x => x.setAttribute('aria-pressed', x === b)); return O.draw(); };
 acts.oonay = (b, id) => once('on' + id, async () => { try { await post(`/odeme/dekont/${id}/onay`); toast('Onaylandı, sakin “Ödendi” görüyor'); } finally { O.draw(); } });
 acts.oret = (b, id) => openDlg(`<form class="dl f" data-form="oret" data-id="${id}"><div class="dl-h"><h2>${esc(b.dataset.n)} dekontunu reddet</h2><button type="button" class="iconbtn" data-act="dlgx" aria-label="Kapat">${ic('x')}</button></div><label class="l">Neden<input name="reason" required maxlength="200" placeholder="Örn. tutar eksik"></label><div class="small mute">Sakin bu yazıyı kendi ekranında görür ve yeniden dekont yükleyebilir.</div><div class="dl-f"><button type="button" class="btn ghost" data-act="dlgx">Vazgeç</button><button class="btn acc">Reddet</button></div></form>`);
 forms.oret = async f => { try { await post(`/odeme/dekont/${f.dataset.id}/ret`, fd(f)); toast('Dekont reddedildi'); } finally { closeDlg(); O.draw(); } };
@@ -321,13 +330,13 @@ acts.oturk = (b, id) => once('tur' + id, async () => { await api('/odeme/tur/' +
 // ==================== YÖNETİM: DAİRELER ====================
 let FD = null, fq = '';
 V.daireler = {
-  html: () => `<div class="split"><section class="main card"><div class="card-h"><h2>Daireler</h2><span class="mute small" id="f-n"></span></div><label class="search" style="margin-bottom:8px">${ic('search')}<input id="f-q" type="search" placeholder="Daire ya da sakin ara" aria-label="Daire ya da sakin ara" autocomplete="off" value="${esc(fq)}"></label><div class="seg kay" id="f-b" role="group" aria-label="Blok"></div><div class="rows" id="f-l" style="margin-top:8px"></div></section>
+  html: () => `<div class="split"><section class="main card"><div class="card-h"><h2>Daireler</h2><span class="mute small" id="f-n"></span></div><div class="fbar"><label class="search">${ic('search')}<input id="f-q" type="search" placeholder="Daire ya da sakin ara" aria-label="Daire ya da sakin ara" autocomplete="off" value="${esc(fq)}"></label><select id="f-h" aria-label="Daireleri daralt">${[['', 'Bütün daireler'], ['bos', 'Sakini eklenmemiş'], ['hesap', 'Hesabı açılmamış'], ['tip', 'Tipi seçilmemiş']].map(([k, l]) => `<option value="${k}" ${k === fh ? 'selected' : ''}>${l}</option>`).join('')}</select><select id="f-s" aria-label="Sıralama"><option value="">Daire sırası</option><option value="borc" ${fsira === 'borc' ? 'selected' : ''}>Borcu en yüksek</option></select></div>
+    <div class="seg kay" id="f-b" role="group" aria-label="Blok"></div><div class="seg kay od" id="f-o" role="group" aria-label="Ödeme durumu"></div><div class="small mute fozet" id="f-z" aria-live="polite"></div><div class="rows" id="f-l"></div></section>
     <aside class="aside stack"><section class="card" data-yap="Daire ekle"><h2 style="margin-bottom:12px">Elle daire ekle</h2><form class="f" data-form="daire"><div class="fr"><label class="l">Blok<input name="block" maxlength="20" placeholder="B"></label><label class="l">Daire no<input name="no" required maxlength="12" placeholder="12 ya da 1-40"></label><label class="l">Tipi<select name="type_id" id="f-t"></select></label></div><div class="small mute">Sırayla giden daireleri “1-40” yazarak tek seferde ekleyebilirsiniz.</div><button class="btn">${ic('plus')}Ekle</button></form></section>
     <section class="card exc" data-yap="Daireleri Excel’den yükle"><h2>Daireleri Excel’den ekle</h2><p class="mute">Sitedeki bütün daireleri tek seferde ekler. Aidat her daireye tipine göre yazıldığı için hangi dairenin 1+1, hangisinin 2+1 olduğu burada belli olur.</p>
       ${h.ornek('Excel’in şöyle olmalı:', [['Blok', 'Daire No', 'Tip'], ['B', '12', '1+1'], ['B', '13', '2+1']])}
       <label class="btn" style="width:100%">${ic('up')}Daire listesini yükle<input type="file" id="f-file" accept=".xlsx,.xls,.csv,text/csv" hidden></label><button type="button" class="lnk" data-act="dairornek">Boş Excel’i indir</button></section><section class="card" data-yap="Sakinleri Excel’den yükle"><div class="exc" id="hs-k"></div></section></aside></div>`,
   async update(fromRefresh) {
-    if (fromRefresh && $('#f-l')?.contains(document.activeElement) && document.activeElement.tagName === 'SELECT') return;
     FD = await api('/daireler');
     if (!$('#f-l')) return;
     if (!fromRefresh) $('#f-t').innerHTML = typeOpts(null);
@@ -337,20 +346,40 @@ V.daireler = {
 };
 const typeOpts = id => `<option value="">Tip seç</option>` + FD.types.map(t => `<option value="${t.id}" ${t.id === id ? 'selected' : ''}>${esc(t.name)}</option>`).join('');
 const nk = s => String(s).toLocaleLowerCase('tr-TR').replace(/blok|[\s\-/]/g, '');
-let fblok = '', fkac = 30;
-acts.fblok = b => { fblok = b.dataset.b; fkac = 30; drawFlats(); };
-acts.fdaha = () => { fkac += 60; drawFlats(); };
+let fblok = '', fode = '', fh = '', fsira = '', fs = 1;
+const ODE = [['', 'Hepsi', () => true], ['borclu', 'Ödemeyenler', f => f.debt > f.pending], ['late', 'Gecikenler', f => f.late > 0], ['pending', 'Onay bekleyenler', f => f.pending > 0], ['odedi', 'Ödeyenler', f => !f.debt && f.paid > 0]];
+const HAL = { bos: f => !f.residents.length, hesap: f => f.residents.some(r => !r.username), tip: f => !f.type_id };
+const durum = f => f.debt === null ? '' : f.late ? '<span class="chip a">Gecikti</span>' : f.debt > f.pending ? '<span class="chip">Ödenmedi</span>' : f.pending ? '<span class="chip b">Onay bekliyor</span>' : f.paid ? '<span class="chip ok">Ödedi</span>' : '<span class="chip">Borç yok</span>';
+acts.fblok = b => { fblok = b.dataset.b; fs = 1; drawFlats(); };
+acts.fode = b => { fode = b.dataset.k; fs = 1; drawFlats(); };
+acts.fsayfa = b => { fs = +b.dataset.s; drawFlats(); basa($('#f-l')?.closest('.card')); };
+acts.ftemiz = () => { fblok = fode = fh = ''; fs = 1; $('#f-h').value = ''; if (!FD.flats.some(ara())) $('#f-q').value = fq = ''; drawFlats(); };
+// "A 1" yazınca yalnız o daire gelir; tam eşleşme yoksa daire numarasında ve sakin adında aranır.
+const ara = () => { const q = nk(fq); if (!q) return () => true; const tam = FD.flats.some(f => nk(f.label) === q); return f => tam ? nk(f.label) === q : nk(f.label).includes(q) || f.residents.some(r => nk(r.name).includes(q)); };
 function drawFlats() {
-  const q = nk(fq), bl = [...new Set(FD.flats.map(f => f.block))]; if (!bl.includes(fblok)) fblok = '';
-  $('#f-b').innerHTML = bl.length < 2 ? '' : ['', ...bl.filter(Boolean)].map(b => `<button type="button" data-act="fblok" data-b="${esc(b)}" aria-pressed="${b === fblok}">${b ? esc(b) + ' blok' : 'Hepsi'}</button>`).join('');
-  const l = FD.flats.filter(f => q || !fblok || f.block === fblok).filter(f => !q || nk(f.label).includes(q) || f.residents.some(r => nk(r.name).includes(q)));
+  const bl = [...new Set(FD.flats.map(f => f.block))].filter(Boolean), para = FD.flats.some(f => f.debt !== null); if (!bl.includes(fblok)) fblok = ''; if (!para) fode = '';
+  const dug = (act, k, v, l, on) => `<button type="button" data-act="${act}" data-${k}="${esc(v)}" aria-pressed="${on}">${l}</button>`;
+  const on = FD.flats.filter(f => (!fblok || f.block === fblok) && (!fh || HAL[fh](f))).filter(ara()), sec = ODE.find(o => o[0] === fode)[2];
+  $('#f-b').innerHTML = bl.length < 2 ? '' : dug('fblok', 'b', '', 'Bütün bloklar', !fblok) + bl.map(b => dug('fblok', 'b', b, esc(b) + ' blok', b === fblok)).join('');
+  $('#f-o').innerHTML = !para ? '' : ODE.map(([k, l, t]) => dug('fode', 'k', k, `${l} <b>${on.filter(t).length}</b>`, k === fode)).join('');
+  $('#f-s').hidden = !para;
+  let l = para ? on.filter(sec) : on;
+  if (para && fsira === 'borc') l = [...l].sort((a, b) => b.debt - a.debt);
+  fs = Math.max(1, Math.min(fs, Math.ceil(l.length / SAYFA)));
+  const borc = l.reduce((a, f) => a + (f.debt || 0), 0);
   $('#f-n').textContent = `${FD.flats.length} daire · ${FD.flats.filter(f => f.residents.some(r => r.username)).length} dairede açık hesap`;
-  $('#f-l').innerHTML = l.slice(0, fkac).map(f => `<div class="row" style="flex-wrap:wrap"><div class="tx" style="flex:1 1 96px"><div class="t1">${esc(f.label)}</div>${f.debt === null ? '' : `<div class="t2 ${f.debt ? 'late' : ''}">${f.debt ? 'Borç ' + tl(f.debt) : 'Borcu yok'}</div>`}</div>
-    <select data-ft="${f.id}" aria-label="${esc(f.label)} tipi" style="flex:0 0 96px">${typeOpts(f.type_id)}</select>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;flex:${f.residents.length ? '1 1 200px' : '0 0 auto'};justify-content:flex-end">${f.residents.map(r => `<button type="button" class="btn ghost sm" data-act="sakin" data-id="${r.id}">${esc(r.name)}${r.username ? '' : ` <span class="chip ${r.invited ? 'b' : 'a'}">${r.invited ? 'davetli' : 'davet et'}</span>`}</button>`).join('')}<button type="button" class="btn ghost sm" data-act="sakinekle" data-id="${f.id}" aria-label="${esc(f.label)} için sakin ekle">${ic('plus')}Sakin</button>${f.residents.length || f.debt ? '' : `<button type="button" class="iconbtn" data-act="dairesil" data-id="${f.id}" aria-label="${esc(f.label)} dairesini sil">${ic('trash')}</button>`}</div></div>`).join('') + (l.length > fkac ? `<div style="text-align:center;padding-top:12px"><button type="button" class="btn ghost sm" data-act="fdaha">Daha fazla göster (${l.length - fkac})</button></div>` : '') || empty('home', FD.flats.length ? 'Bu aramaya uyan daire yok' : 'Henüz daire yok. Elle ekleyin ya da Excel’den yükleyin.');
+  $('#f-z').textContent = l.length ? `${fblok ? fblok + ' blok, ' : ''}${l.length} daire${borc ? `, toplam borç ${tl(borc)}` : ''}` : '';
+  $('#f-l').innerHTML = l.slice((fs - 1) * SAYFA, fs * SAYFA).map(f => { const t = FD.types.find(x => x.id === f.type_id); return `<button type="button" class="dr" data-act="daire" data-id="${f.id}"><b>${esc(f.label)}</b><span class="tp">${t ? esc(t.name) : '<span class="late">Tip seç</span>'}</span><span class="kim">${f.residents.length ? f.residents.map(r => esc(r.name) + (r.username ? '' : r.invited ? ' (davetli)' : ' (hesabı yok)')).join(', ') : 'Sakin eklenmemiş'}</span><span class="tut">${f.debt ? tl(f.debt) : ''}</span>${durum(f)}</button>`; }).join('') + sayfala(l.length, fs, 'fsayfa')
+    || (FD.flats.length ? empty('home', 'Bu seçime uyan daire yok') + '<div style="text-align:center"><button type="button" class="btn ghost sm" data-act="ftemiz">Filtreleri temizle</button></div>' : empty('home', 'Henüz daire yok. Elle ekleyin ya da Excel’den yükleyin.'));
 }
+acts.daire = (b, id) => { const f = FD.flats.find(x => x.id === +id); openDlg(`<div class="dl f"><div class="dl-h"><h2>${esc(f.label)}</h2><button type="button" class="iconbtn" data-act="dlgx" aria-label="Kapat">${ic('x')}</button></div>
+  ${f.debt === null ? '' : `<div class="dborc"><div><b>${f.debt ? tl(f.debt) : f.paid ? 'Borcu yok' : 'Henüz borç yazılmadı'}</b>${f.late ? `<span class="late">${tl(f.late)} gecikti</span>` : f.pending ? `<span>${tl(f.pending)} onay bekliyor</span>` : ''}</div>${f.debt || f.paid ? `<button type="button" class="btn ghost sm" data-act="dborc" data-n="${esc(f.label)}">Borçlarını gör</button>` : ''}</div>`}
+  <label class="l">Daire tipi<select data-ft="${f.id}" aria-label="${esc(f.label)} tipi">${typeOpts(f.type_id)}</select></label>
+  <div class="l">Sakinler<div class="rows">${f.residents.map(r => `<button type="button" class="dr sk" data-act="sakin" data-id="${r.id}"><b>${esc(r.name)}</b>${r.username ? '<span class="chip ok">hesabı açık</span>' : `<span class="chip ${r.invited ? 'b' : 'a'}">${r.invited ? 'davetli' : 'davet et'}</span>`}</button>`).join('') || '<div class="mute" style="font-weight:400;padding:6px 0">Bu daireye henüz sakin eklenmemiş.</div>'}</div></div>
+  <div class="dl-f">${f.residents.length || f.debt ? '' : `<button type="button" class="btn ghost" style="margin-right:auto;color:var(--acc-d)" data-act="dairesil" data-id="${f.id}">Daireyi sil</button>`}<button type="button" class="btn" data-act="sakinekle" data-id="${f.id}" aria-label="${esc(f.label)} için sakin ekle">${ic('plus')}Sakin ekle</button></div></div>`); };
+acts.dborc = b => { Object.assign(O, { tab: 'borc', q: b.dataset.n, status: '', kind: '', period: '', block: '', sayfa: 1 }); closeDlg(); location.hash = 'odemeler'; };
 forms.daire = async f => { const r = await post('/daireler', fd(f)); toast(r.added ? `${r.added} daire eklendi` : r.updated ? `${r.updated} dairenin tipi değişti` : 'Bu daire zaten var'); f.no.value = ''; V.daireler.update(true); };
-acts.dairesil = (b, id) => once('fs' + id, async () => { await api('/daireler/' + id, { method: 'DELETE' }); toast('Daire silindi'); V.daireler.update(true); });
+acts.dairesil = (b, id) => once('fs' + id, async () => { await api('/daireler/' + id, { method: 'DELETE' }); closeDlg(); toast('Daire silindi'); V.daireler.update(true); });
 acts.sakinekle = (b, id) => { const f = FD.flats.find(x => x.id === +id); openDlg(`<form class="dl f" data-form="sakin" data-id="${id}"><div class="dl-h"><h2>${esc(f.label)} için sakin ekle</h2><button type="button" class="iconbtn" data-act="dlgx" aria-label="Kapat">${ic('x')}</button></div><label class="l">Ad soyad<input name="name" required maxlength="60"></label><div class="small mute">Kişiye göndereceğiniz bir davet bağlantısı oluşur. Kullanıcı adını ve şifresini kendisi belirler.</div><div class="dl-f"><button type="button" class="btn ghost" data-act="dlgx">Vazgeç</button><button class="btn">Ekle ve davet oluştur</button></div></form>`); };
 function linkDlg(name, token) {
   const link = location.href.split('#')[0] + '#davet=' + token, msg = `Merhaba ${first(name)}, ${document.body.dataset.site} ödemelerini ve borçlarını buradan görebilirsin. Hesabını açmak için: ${link}`;
@@ -368,17 +397,20 @@ acts.sakinsil = (b, id) => once('ss' + id, async () => { await api('/sakinler/' 
 // ==================== ortak olaylar ====================
 let qT = null;
 function onInput(e) {
-  if (e.target.id === 'o-q') { O.q = e.target.value; clearTimeout(qT); qT = setTimeout(() => O.draw(), 220); }
-  if (e.target.id === 'f-q') { fq = e.target.value; fkac = 30; drawFlats(); }
+  if (e.target.id === 'o-q') { O.q = e.target.value; O.sayfa = 1; clearTimeout(qT); qT = setTimeout(() => O.draw(), 220); }
+  if (e.target.id === 'f-q') { fq = e.target.value; fs = 1; drawFlats(); }
   if (e.target.closest?.('[data-form=oborc]') && e.target.id !== 'b-mode') resetSum();
 }
 async function onChange(e) {
   const t = e.target;
-  if (t.id === 'o-kind') { O.kind = t.value; O.draw(); }
-  if (t.id === 'o-period') { O.period = t.value; O.draw(); }
+  if (t.id === 'o-kind') { O.kind = t.value; O.sayfa = 1; O.draw(); }
+  if (t.id === 'o-blok') { O.block = t.value; O.sayfa = 1; O.draw(); }
+  if (t.id === 'o-period') { O.period = t.value; O.sayfa = 1; O.draw(); }
   if (t.id === 'b-mode') modeFields();
   if (t.dataset.pick) { const id = +t.dataset.pick; t.checked ? off.delete(id) : off.add(id); drawRes(); $(`[data-pick="${id}"]`)?.focus(); }
-  if (t.dataset.ft && t.value) { await api('/daireler/' + t.dataset.ft, { method: 'PUT', body: { type_id: +t.value } }); toast('Daire tipi kaydedildi'); }
+  if (t.dataset.ft && t.value) { await api('/daireler/' + t.dataset.ft, { method: 'PUT', body: { type_id: +t.value } }); toast('Daire tipi kaydedildi'); if ($('#f-l')) V.daireler.update(true); }
+  if (t.id === 'f-h') { fh = t.value; fs = 1; drawFlats(); }
+  if (t.id === 'f-s') { fsira = t.value; fs = 1; drawFlats(); }
   const file = t.files?.[0];
   if (!file) return;
   if (t.id === 'hs-file') return HES.onFile(t);
