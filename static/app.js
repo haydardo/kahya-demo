@@ -99,10 +99,11 @@ const NAV = [
 ];
 const TABS = [['bugun', 'Bugün', 'sun'], ['isler', 'İşler', 'list'], ['alim', 'Alım', 'wrench'], ['misafir', 'Misafir', 'car']];
 // Kişi yalnız yetkisi olan bölümleri görür (sunucu da aynı kısıtı uygular).
+const KSIZ = !!document.body.dataset.kamerasiz; // bu sitede kamera henüz yok, adı hiç geçmesin
 const can = y => !!me && !me.resident && (me.manager || (me.yetki || []).includes(y));
 const bekci = () => me?.role === 'Güvenlik' && !can('isler');
 const navList = () => {
-  const l = NAV.filter(([k, , , y]) => (k === 'vardiya' ? can(y) || me.role === 'Güvenlik' : y === 'manager' ? me.manager : can(y) && (y !== 'kamera' || me.manager || KAM.count()))).map(n => (n[0] === 'vardiya' && !can('vardiya') ? ['vardiya', 'Vardiyam', 'cal'] : n));
+  const l = NAV.filter(([k, , , y]) => (k === 'vardiya' ? can(y) || me.role === 'Güvenlik' : y === 'manager' ? me.manager : can(y) && (y !== 'kamera' || !KSIZ && (me.manager || KAM.count())))).map(n => (n[0] === 'vardiya' && !can('vardiya') ? ['vardiya', 'Vardiyam', 'cal'] : n));
   return l.length ? l : [['bos', 'Başlangıç', 'home']];
 };
 const KISA = { misafir: 'Misafir', ara: 'Daire ara', kameralar: 'Kamera', araclar: 'Araçlar', notlar: 'Notlar', isler: 'İşler', alim: 'Alım', daireler: 'Daireler' };
@@ -668,7 +669,7 @@ V.gecmis = {
   html() {
     return `<div class="split"><section class="main card">
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:6px"><label class="search" style="flex:1 1 260px">${ic('search')}<input id="h-q" type="search" placeholder="${can('alim') ? 'Plaka, parça, kişi ara…' : 'Geçmişte ara…'}" aria-label="Geçmişte ara"></label>
-      <div class="seg kay" role="group" aria-label="Tür" id="h-k">${[['', 'Hepsi'], ...[['rutin', 'Rutin', 'isler'], ['iş', 'İş', 'isler'], ['alım', 'Alım', 'alim'], ['misafir', 'Misafir', 'misafir'], ['araç', 'Araç', 'araclar'], ['ödeme', 'Ödeme', 'odemeler'], ['duyuru', 'Duyuru', 'duyurular']].filter(k => can(k[2])), ...(me.manager ? [['ekip', 'Ekip'], ['kamera', 'Kamera']] : [])].map(([k, l]) => `<button type="button" data-act="hkind" data-k="${k}" aria-pressed="${this.kind === k}">${l}</button>`).join('')}</div></div>
+      <div class="seg kay" role="group" aria-label="Tür" id="h-k">${[['', 'Hepsi'], ...[['rutin', 'Rutin', 'isler'], ['iş', 'İş', 'isler'], ['alım', 'Alım', 'alim'], ['misafir', 'Misafir', 'misafir'], ['araç', 'Araç', 'araclar'], ['ödeme', 'Ödeme', 'odemeler'], ['duyuru', 'Duyuru', 'duyurular']].filter(k => can(k[2])), ...(me.manager ? [['ekip', 'Ekip'], ...(KSIZ ? [] : [['kamera', 'Kamera']])] : [])].map(([k, l]) => `<button type="button" data-act="hkind" data-k="${k}" aria-pressed="${this.kind === k}">${l}</button>`).join('')}</div></div>
       <div id="h-l"></div><div id="h-m" style="text-align:center;margin-top:14px"></div></section>
       ${bekci() ? '<aside class="aside card masada"><h2 style="margin-bottom:8px">Araç hareketleri</h2><div class="mute small">Misafir araç girişleri, çıkışları, süre aşımları ve kayıtlı araç değişiklikleri burada kalır. Plakayla arayabilirsin.</div></aside>' : `<aside class="aside card masada"><h2 style="margin-bottom:8px">Kim, ne zaman, ne yaptı</h2><div class="mute small">Her tik, iş, alım ve araç hareketi burada kalır. Belli bir dönemi yönetime göstermek için Rapor bölümünden tarih aralığı seçip PDF indirin.</div><a class="btn ghost sm" style="margin-top:12px" href="#rapor">${ic('chart')}Rapora git</a></aside>`}</div>`;
   },
@@ -752,7 +753,7 @@ function yetkiDlg(id) {
   openDlg(`<form class="dl f" data-form="yetki" data-id="${id}"><div class="dl-h"><h2>${esc(s.name)} neleri yapabilsin?</h2><button type="button" class="iconbtn" data-act="dlgx" aria-label="Kapat">${ic('x')}</button></div>
     <label class="l">Görev<select name="role" id="y-rol">${E.roles.map(r => `<option ${r === s.role ? 'selected' : ''}>${r}</option>`).join('')}</select></label>
     <label class="y-y yon"><span><b>Yönetici</b><small>Her şeyi yapar. Ekibi ve yetkileri de o değiştirir.</small></span><input type="checkbox" class="anahtar" role="switch" name="manager" id="y-yon" ${s.is_manager ? 'checked' : ''}></label>
-    <fieldset class="y-l" id="y-l" ${s.is_manager ? 'disabled' : ''}><legend>Bölümler</legend>${E.yetkiler.map(y => `<label class="y-y"><span><b>${esc(y.ad)}</b><small>${esc(y.not)}</small></span><input type="checkbox" class="anahtar" role="switch" name="y" value="${y.id}" ${s.is_manager || s.yetki.includes(y.id) ? 'checked' : ''}></label>`).join('')}</fieldset>
+    <fieldset class="y-l" id="y-l" ${s.is_manager ? 'disabled' : ''}><legend>Bölümler</legend>${E.yetkiler.map(y => `<label class="y-y" ${KSIZ && y.id === 'kamera' ? 'style="display:none"' : ''}><span><b>${esc(y.ad)}</b><small>${esc(y.not)}</small></span><input type="checkbox" class="anahtar" role="switch" name="y" value="${y.id}" ${s.is_manager || s.yetki.includes(y.id) ? 'checked' : ''}></label>`).join('')}</fieldset>
     <div class="dl-f y-f"><button type="button" class="btn ghost" data-act="dlgx">Vazgeç</button><button class="btn">Kaydet</button></div></form>`);
 }
 const yetkiSec = l => $$('#y-l [name=y]').forEach(x => { x.checked = l.includes(x.value); });

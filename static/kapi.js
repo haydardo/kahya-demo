@@ -121,6 +121,7 @@ function onEvent(m) {
 }
 const STATE = { kayitli: ['Kayıtlı', 'ok'], misafir: ['Misafir', 'b'], cikti: ['Çıktı', 'b'], bekliyor: ['Soruluyor', 'a'], gecti: ['Kapatıldı', ''] };
 function html() {
+  if (document.body.dataset.kamerasiz) return '';
   if (!G.bagli && !G.son.length && !me().manager) return '';
   const w = G.bekleyen;
   return `<div class="card-h"><h2>Kapı kamerası</h2><span class="mute small">${G.bagli ? (G.okuma ? `Son okuma ${gunOnce(G.okuma)} ${saat(G.okuma)}` : 'Anahtar hazır, okuma bekleniyor') : 'Kamera bağlı değil'}</span></div>

@@ -104,6 +104,7 @@ async function kareler() {
   }));
 }
 async function load() {
+  if (document.body.dataset.kamerasiz) return;
   K = await api('/kameralar');
   if (!K.list.some(k => k.id === sel)) sel = (K.list.find(k => k.plaka || k.kapi) || K.list.find(k => !k.bozuk) || K.list[0])?.id || 0;
   refreshNav?.();
