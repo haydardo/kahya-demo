@@ -63,5 +63,5 @@ function sor() {
   if (!cihaz || kurulu() || bitti) return;
   setTimeout(() => { let t = 0; try { t = +localStorage.getItem(KEY) || 0; } catch {} if (Date.now() - t < HAFTA || document.querySelector('dialog[open],.acik,.more') || !document.querySelector('.shell,.res')) return; ac(KART()); }, 1500);
 }
-return { acts, sor, olur: () => !!cihaz && !kurulu() && !bitti, reset: kapat };
+return { acts, sor, kurulu, olur: () => !!cihaz && !kurulu() && !bitti, reset: kapat };
 };

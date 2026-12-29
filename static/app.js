@@ -94,8 +94,10 @@ let me = null, S = null, view = 'bugun';
 const V = {};
 // Dördüncü öğe gereken yetki. 'manager' olan bölüm yalnız yöneticide.
 const NAV = [
-  ['bugun', 'Bugün', 'sun', 'isler'], ['rutin', 'Rutinler', 'check', 'isler'], ['isler', 'Yapılacaklar', 'list', 'isler'], ['alim', 'Arıza ve alım', 'wrench', 'alim'],
-  ['misafir', 'Misafir araç', 'car', 'misafir'], ['ara', 'Daire ara', 'phone', 'arama'], ['kameralar', 'Kameralar', 'cam2', 'kamera'], ['notlar', 'Daire notları', 'file', 'notlar'], ['vardiya', 'Vardiya', 'cal', 'vardiya'], ['araclar', 'Kayıtlı araçlar', 'garage', 'araclar'], ['gecmis', 'Geçmiş', 'hist', 'gecmis'], ['rapor', 'Rapor', 'chart', 'rapor'], ['odemeler', 'Ödemeler', 'wallet', 'odemeler'], ['duyurular', 'Duyurular', 'bell', 'duyurular'], ['daireler', 'Daireler ve sakinler', 'home', 'daireler'], ['ekip', 'Ekip ve yetkiler', 'users', 'manager']
+  ['bugun', 'Bugün', 'sun', 'isler', 'İşler'], ['rutin', 'Günlük işler', 'check', 'isler', 'İşler'], ['isler', 'Yapılacaklar', 'list', 'isler', 'İşler'], ['alim', 'Arıza ve alım', 'wrench', 'alim', 'İşler'], ['firma', 'Firma işleri', 'box', 'firma', 'İşler'],
+  ['misafir', 'Misafir araç', 'car', 'misafir', 'Güvenlik'], ['ara', 'Daire ara', 'phone', 'arama', 'Güvenlik'], ['kameralar', 'Kameralar', 'cam2', 'kamera', 'Güvenlik'], ['devriye', 'Devriye', 'shield', 'devriye', 'Güvenlik'], ['tutanak', 'Tutanaklar', 'edit', 'tutanak', 'Güvenlik'], ['notlar', 'Daire notları', 'file', 'notlar', 'Güvenlik'], ['vardiya', 'Vardiya', 'cal', 'vardiya', 'Güvenlik'], ['araclar', 'Kayıtlı araçlar', 'garage', 'araclar', 'Güvenlik'],
+  ['odemeler', 'Ödemeler', 'wallet', 'odemeler', 'Sakinler'], ['duyurular', 'Duyurular', 'bell', 'duyurular', 'Sakinler'], ['daireler', 'Daireler ve sakinler', 'home', 'daireler', 'Sakinler'], ['ulasim', 'Uygulamayı kullananlar', 'users', 'daireler', 'Sakinler'],
+  ['tuketim', 'Tüketim', 'drop', 'tuketim', 'Yönetim'], ['rapor', 'Rapor', 'chart', 'rapor', 'Yönetim'], ['gecmis', 'Geçmiş', 'hist', 'gecmis', 'Yönetim'], ['gorevler', 'İş tanımları', 'list', 'herkes', 'Yönetim'], ['performans', 'Performans', 'spark', 'manager', 'Yönetim'], ['ekip', 'Ekip ve yetkiler', 'key', 'manager', 'Yönetim']
 ];
 const TABS = [['bugun', 'Bugün', 'sun'], ['isler', 'İşler', 'list'], ['alim', 'Alım', 'wrench'], ['misafir', 'Misafir', 'car']];
 // Kişi yalnız yetkisi olan bölümleri görür (sunucu da aynı kısıtı uygular).
@@ -103,12 +105,12 @@ const KSIZ = !!document.body.dataset.kamerasiz; // bu sitede kamera henüz yok, 
 const can = y => !!me && !me.resident && (me.manager || (me.yetki || []).includes(y));
 const bekci = () => me?.role === 'Güvenlik' && !can('isler');
 const navList = () => {
-  const l = NAV.filter(([k, , , y]) => (k === 'vardiya' ? can(y) || me.role === 'Güvenlik' : y === 'manager' ? me.manager : can(y) && (y !== 'kamera' || !KSIZ && (me.manager || KAM.count())))).map(n => (n[0] === 'vardiya' && !can('vardiya') ? ['vardiya', 'Vardiyam', 'cal'] : n));
-  return l.length ? l : [['bos', 'Başlangıç', 'home']];
+  const l = !me.manager && !me.yetki?.length && me.role !== 'Güvenlik' ? [] : NAV.filter(([k, , , y]) => (k === 'vardiya' ? can(y) || me.role === 'Güvenlik' : y === 'herkes' ? true : y === 'manager' ? me.manager : can(y) && (y !== 'kamera' || !KSIZ && (me.manager || KAM.count())))).map(n => (n[0] === 'vardiya' && !can('vardiya') ? ['vardiya', 'Vardiyam', 'cal', '', n[4]] : n[0] === 'gorevler' && !me.manager ? ['gorevler', 'İş tanımım', 'list', '', n[4]] : n));
+  return l.length ? l : [['bos', 'Başlangıç', 'home', '', '']];
 };
-const KISA = { misafir: 'Misafir', ara: 'Daire ara', kameralar: 'Kamera', araclar: 'Araçlar', notlar: 'Notlar', isler: 'İşler', alim: 'Alım', daireler: 'Daireler' };
+const KISA = { misafir: 'Misafir', ara: 'Daire ara', kameralar: 'Kamera', araclar: 'Araçlar', notlar: 'Notlar', isler: 'İşler', alim: 'Alım', daireler: 'Daireler', gorevler: 'İş tanımım', firma: 'Firmalar' };
 /** Telefonda alttaki en çok dört bölüm. */
-const tabList = () => { const n = navList(), sira = bekci() ? ['misafir', 'ara', 'kameralar', 'vardiya', 'notlar'] : TABS.map(t => t[0]); return [...sira.map(k => n.find(x => x[0] === k)).filter(Boolean), ...n.filter(x => !sira.includes(x[0]))].slice(0, 4).map(([k, l, i]) => [k, KISA[k] || l, i]); };
+const tabList = () => { const n = navList(), sira = bekci() ? ['misafir', 'ara', 'devriye', 'vardiya', 'kameralar', 'notlar'] : TABS.map(t => t[0]); return [...sira.map(k => n.find(x => x[0] === k)).filter(Boolean), ...n.filter(x => !sira.includes(x[0]))].slice(0, 4).map(([k, l, i]) => [k, KISA[k] || l, i]); };
 V.bos = { html: () => `<section class="card">${empty('lock', 'Hesabına henüz bir bölüm açılmamış. Site yöneticinden yetki iste.')}</section>` };
 const overs = () => (S?.guests || []).filter(g => !g.t_out && g.end < Date.now());
 const inside = () => (S?.guests || []).filter(g => !g.t_out);
@@ -116,7 +118,10 @@ const openTasks = () => (S?.tasks || []).filter(t => t.status === 'open');
 const today = () => S?.today || dkey(Date.now());
 
 function birak() { oturum++; es?.close(); es = null; clearTimeout(refreshT); me = null; S = null; }
-async function enter() { birak(); me = await api('/me'); if (me.ilkSifre) return HES.ilk(me, enter); KUR.sor(); if (me.resident) return PAY.startResident(); return startApp(); }
+// Kâhya ana ekrandaki simgeden mi açıldı? Yönetim kaç dairenin eklediğini buradan görür.
+let gorT = 0;
+function gorundu(hemen) { if (!hemen && Date.now() - gorT < 36e5) return; gorT = Date.now(); api('/gorundu', { method: 'POST', body: { uygulama: KUR.kurulu() }, raw: true, allow401: true }).catch(() => {}); }
+async function enter() { birak(); me = await api('/me'); if (me.ilkSifre) return HES.ilk(me, enter); gorundu(true); KUR.sor(); if (me.resident) return PAY.startResident(); return startApp(); }
 async function boot() {
   const inv = location.hash.match(/^#davet=([\w-]+)$/);
   if (inv) { birak(); PAY.stopResident(); return PAY.invite(inv[1], enter); }
@@ -124,7 +129,7 @@ async function boot() {
   if (!r || r.status === 401) return showLogin();
   me = r.data;
   if (me.ilkSifre) return HES.ilk(me, enter);
-  KUR.sor();
+  gorundu(true); KUR.sor();
   if (me.resident) return PAY.startResident();
   await startApp();
 }
@@ -139,7 +144,7 @@ ${[[50, 110, 120, 260, '#F5F6FA', 16], [190, 40, 140, 330, '#fff', 18], [350, 13
 <circle cx="24" cy="338" r="26" fill="#2E8B57"/><circle cx="52" cy="348" r="18" fill="#3E9E66"/><circle cx="602" cy="336" r="28" fill="#2E8B57"/><circle cx="628" cy="348" r="18" fill="#3E9E66"/><rect x="0" y="366" width="640" height="6" fill="#14249A"/></svg>`;
 async function showLogin(err = '') {
   birak(); const kim = oturum;
-  PAY.stopResident(); closeDlg(); KUR.reset(); KAPI.reset(); KUTU.reset(); KAM.reset(); VAR.reset(); NOT.reset(); ARA.reset(); HES.reset();
+  PAY.stopResident(); closeDlg(); KUR.reset(); KAPI.reset(); KUTU.reset(); KAM.reset(); VAR.reset(); NOT.reset(); ARA.reset(); HES.reset(); for (const m of EK) m.reset();
   const info = await fetch(API + '/info').then(r => r.json()).catch(() => ({ site: { name: document.body.dataset.site, info: '' } }));
   if (oturum !== kim) return;
   const site = info.site || {};
@@ -152,7 +157,7 @@ async function showLogin(err = '') {
       <div class="lg-brand"><div class="mark">K</div><div><b>Kâhya</b><small>${esc(site.name)}</small></div></div>
       ${site.info ? `<div class="lg-chip">${esc(site.info)}</div>` : ''}
       <div class="lg-scene">${SCENE}
-        <div class="lg-card c1"><span class="ci">${ic('tick')}</span><span class="tx"><b>Günlük rutinler</b><span>Kim, ne zaman yaptı kayıtlı</span></span></div>
+        <div class="lg-card c1"><span class="ci">${ic('tick')}</span><span class="tx"><b>Günlük işler</b><span>Kim, ne zaman yaptı kayıtlı</span></span></div>
         <div class="lg-card c2"><span class="ci">${ic('clock')}</span><span class="tx"><b>Misafir araç süresi</b><span>Dolunca ekibe uyarı gider</span></span></div>
         <div class="lg-card c3"><b>Alım geçmişi</b><span>Fotoğraflı kayıt, tekrar alım uyarısı</span></div>
       </div>
@@ -227,7 +232,7 @@ function connect() {
   es = new EventSource(API + '/events');
   es.onmessage = e => {
     const m = JSON.parse(e.data);
-    KAPI.onEvent(m); KAM.onEvent(m); VAR.onEvent(m); NOT.onEvent(m); KUTU.onEvent(m);
+    KAPI.onEvent(m); KAM.onEvent(m); VAR.onEvent(m); NOT.onEvent(m); KUTU.onEvent(m); for (const x of EK) x.onEvent(m, view);
     // Yetkim değişti: menüyü ve ekranı yeni yetkiyle yeniden kur.
     if (m.type === 'yetki' && m.kisi === me.id) { closeDlg(); toast('Yetkilerin güncellendi'); enter().catch(() => {}); }
     if (m.type === 'change') { clearTimeout(refreshT); refreshT = setTimeout(() => refresh(), 250); }
@@ -257,7 +262,7 @@ function go(v) { location.hash = v; }
 function route() {
   let h = location.hash.slice(1);
   if (!V[h] || !navList().some(n => n[0] === h)) h = bekci() && can('misafir') ? 'misafir' : navList()[0][0];
-  if (view !== h) KAM.unmount();
+  if (view !== h) { KAM.unmount(); SAH.birak(); }
   view = h;
   closeMore(); yapKapat();
   chrome();
@@ -267,15 +272,17 @@ function route() {
   window.scrollTo(0, 0);
 }
 
-const TITLES = { bugun: null, rutin: 'Günlük rutinler', isler: 'Yapılacaklar', alim: 'Arıza ve alım', misafir: 'Misafir araçlar', araclar: 'Kayıtlı araçlar', gecmis: 'Geçmiş', rapor: 'Rapor', ekip: 'Ekip ve yetkiler', bos: 'Hoş geldin', kameralar: 'Kameralar', ara: 'Daire ara', notlar: 'Daire notları', vardiya: 'Güvenlik vardiyası', odemeler: 'Ödemeler', daireler: 'Daireler ve sakinler', duyurular: 'Duyurular' };
+let navSon = '';
+const TITLES = { bugun: null, rutin: 'Günlük işler', firma: 'Firma işleri', devriye: 'Devriye', tutanak: 'Tutanaklar', tuketim: 'Tüketim', gorevler: 'İş tanımları', performans: 'Performans', ulasim: 'Uygulamayı kullananlar', isler: 'Yapılacaklar', alim: 'Arıza ve alım', misafir: 'Misafir araçlar', araclar: 'Kayıtlı araçlar', gecmis: 'Geçmiş', rapor: 'Rapor', ekip: 'Ekip ve yetkiler', bos: 'Hoş geldin', kameralar: 'Kameralar', ara: 'Daire ara', notlar: 'Daire notları', vardiya: 'Güvenlik vardiyası', odemeler: 'Ödemeler', daireler: 'Daireler ve sakinler', duyurular: 'Duyurular' };
 function chrome() {
   if (!S || !me) return;
   const nRut = S.routines.filter(r => !r.done).length, ov = overs().length, nT = openTasks().length;
   const badge = { rutin: nRut ? [nRut] : null, isler: nT ? [nT] : null, misafir: ov ? [ov, 'hot'] : null, odemeler: S.payPending ? [S.payPending, 'hot'] : null };
-  $('#nav').innerHTML = navList().map(([k, l, i]) => `<a href="#${k}" class="${view === k ? 'on' : ''}" ${view === k ? 'aria-current="page"' : ''}>${ic(i)}<span class="grow">${l}</span>${badge[k] ? `<span class="badge ${badge[k][1] || ''}">${badge[k][0]}</span>` : ''}</a>`).join('');
+  $('#nav').innerHTML = navList().map(([k, l, i, , g], n, a) => `${g && g !== a[n - 1]?.[4] ? `<h3>${g}</h3>` : ''}<a href="#${k}" class="${view === k ? 'on' : ''}" ${view === k ? 'aria-current="page"' : ''}>${ic(i)}<span class="grow">${l}</span>${badge[k] ? `<span class="badge ${badge[k][1] || ''}">${badge[k][0]}</span>` : ''}</a>`).join('');
+  { const a = $('#nav .on'); if (a && navSon !== view) { navSon = view; a.scrollIntoView({ block: 'nearest' }); } }
   $('#tabs').innerHTML = tabList().map(([k, l, i]) => `<a href="#${k}" class="${view === k ? 'on' : ''}">${ic(i)}<span>${l}</span>${k === 'misafir' && ov ? `<em>${ov}</em>` : ''}</a>`).join('') + `<button type="button" data-act="more" class="${tabList().some(t => t[0] === view) ? '' : 'on'}">${ic('menu')}<span>Diğer</span></button>`;
   const hello = 'Merhaba, ' + first(me.name);
-  const title = view === 'vardiya' && !can('vardiya') ? 'Vardiyam' : TITLES[view] || hello;
+  const title = view === 'vardiya' && !can('vardiya') ? 'Vardiyam' : view === 'gorevler' && !me.manager ? 'İş tanımım' : TITLES[view] || hello;
   $('#top').innerHTML = `<div class="t"><div class="d">${esc(dLong(Date.now()))}</div><h1>${esc(title)}</h1></div>${topActions()}${KUTU.zil()}`;
   $('#mhead').innerHTML = `<div><div class="d">${esc(view === 'bugun' ? dLong(Date.now()) : document.body.dataset.site)}</div><h1>${esc(title)}</h1></div>${KUTU.zil('sag')}<span class="av" style="background:${esc(me.color)};width:40px;height:40px">${esc(initials(me.name))}</span>`;
   const gec = overs();
@@ -292,9 +299,9 @@ function routineRow(r, del) {
   const d = r.done;
   return `<div class="row ${d ? 'done' : ''}">
     <button type="button" class="tick" data-act="tick" data-id="${r.id}" aria-pressed="${!!d}" aria-label="${esc(r.name)} ${d ? 'işaretini kaldır' : 'tamamlandı olarak işaretle'}">${ic('tick')}</button>
-    <div class="tx"><div class="t1">${esc(r.name)}</div><div class="t2">${d ? `${esc(first(d.who))} · ${hm(d.t)}` : esc([r.area, r.role].filter(Boolean).join(' · '))}</div></div>
+    <div class="tx"><div class="t1">${esc(r.name)}</div><div class="t2">${d ? `${esc(first(d.who))} · ${hm(d.t)}` : esc([blokAd(r.block), r.area !== blokAd(r.block) && r.area, r.role].filter(Boolean).join(' · '))}</div></div>
     <span class="time">${esc(r.time)}</span>
-    ${del ? `<button type="button" class="iconbtn" data-act="delr" data-id="${r.id}" aria-label="${esc(r.name)} rutinini sil">${ic('trash')}</button>` : ''}
+    ${del ? `<button type="button" class="iconbtn" data-act="delr" data-id="${r.id}" aria-label="${esc(r.name)} işini sil">${ic('trash')}</button>` : ''}
   </div>`;
 }
 const PRIO = { 'yüksek': 'var(--acc)', 'orta': 'var(--brand)', 'düşük': '#9AA0B8' };
@@ -304,7 +311,7 @@ function taskRow(t, del) {
   return `<div class="row ${t.status === 'done' ? 'done' : ''}">
     <button type="button" class="tick" data-act="ttask" data-id="${t.id}" aria-pressed="${t.status === 'done'}" aria-label="${esc(t.title)} ${t.status === 'done' ? 'yeniden aç' : 'bitti'}">${ic('tick')}</button>
     <span class="dot" style="background:${PRIO[t.prio] || '#9AA0B8'}" title="${esc(t.prio)} öncelik"></span>
-    <div class="tx"><div class="t1">${esc(t.title)}</div><div class="t2">${t.status === 'done' ? `${esc(first(t.done_by || ''))} bitirdi · ${dShort(t.done_at)} ${hm(t.done_at)}` : esc([t.assignee ? first(t.assignee) : 'Atanmadı', t.prio + ' öncelik', t.note].filter(Boolean).join(' · '))}</div></div>
+    <div class="tx"><div class="t1">${esc(t.title)}</div><div class="t2">${t.block ? esc(blokAd(t.block)) + ' · ' : ''}${t.status === 'done' ? `${esc(first(t.done_by || ''))} bitirdi · ${dShort(t.done_at)} ${hm(t.done_at)}` : esc([t.assignee ? first(t.assignee) : 'Atanmadı', t.prio + ' öncelik', t.note].filter(Boolean).join(' · '))}</div></div>
     ${chip}
     ${del ? `<button type="button" class="iconbtn" data-act="delt" data-id="${t.id}" aria-label="İşi sil">${ic('trash')}</button>` : ''}
   </div>`;
@@ -326,17 +333,21 @@ function partCard(p, del) {
   return `<article class="pc">
     ${p.photo ? `<button type="button" class="ph" data-act="zoom" data-src="${esc(photoUrl(p.photo))}" aria-label="${esc(p.name)} fotoğrafını büyüt"><img src="${esc(photoUrl(p.photo))}" alt="" loading="lazy">${p.nth > 1 ? `<span class="chip solid">${p.nth}. kez alındı</span>` : ''}</button>`
       : `<div class="ph" style="background:${bg};color:${fg}">${ic(icon)}${p.nth > 1 ? `<span class="chip solid">${p.nth}. kez alındı</span>` : ''}</div>`}
-    <div class="bd"><b>${esc(p.name)}</b><span class="mute small">${esc([p.place, (+p.qty).toLocaleString('tr-TR') + ' adet', p.vendor].filter(Boolean).join(' · '))}</span>${p.note ? `<span class="mute small">${esc(p.note)}</span>` : ''}
+    <div class="bd"><b>${esc(p.name)}</b><span class="mute small">${esc([blokAd(p.block), p.place !== p.block && p.place, (+p.qty).toLocaleString('tr-TR') + ' adet', p.vendor].filter(Boolean).join(' · '))}</span>${p.warranty ? `<span class="small ${p.warranty < today() ? 'mute' : 'gar'}">${p.warranty < today() ? 'Garantisi bitti' : 'Garanti sonu'}: ${dFull(p.warranty)}</span>` : ''}${p.note ? `<span class="mute small">${esc(p.note)}</span>` : ''}
     <div class="ft"><span>${dShort(p.date)} · ${esc(first(p.staff_name))} · ${ago(p.date)}</span><strong>${tl(p.cost)}</strong>${del ? `<button type="button" class="iconbtn" data-act="delp" data-id="${p.id}" aria-label="Kaydı sil">${ic('trash')}</button>` : ''}</div></div>
   </article>`;
 }
+const blokAd = b => (!b ? '' : b.length < 3 ? b + ' blok' : b);
+/** Formdaki blok seçimi. Daireler girilmemişse hiç görünmez. */
+const blokAlan = () => (S?.bloklar?.length ? `<label class="l">Blok<select name="block"><option value="">Seçilmedi</option>${S.bloklar.map(b => `<option value="${esc(b)}">${esc(blokAd(b))}</option>`).join('')}</select></label>` : '');
+const blokSuz = (id, v) => (S?.bloklar?.length ? `<select id="${id}" aria-label="Bloğa göre göster"><option value="">Bütün bloklar</option>${S.bloklar.map(b => `<option value="${esc(b)}" ${b === v ? 'selected' : ''}>${esc(blokAd(b))}</option>`).join('')}</select>` : '');
 const empty = (icon, text) => `<div class="empty">${ic(icon)}<div>${esc(text)}</div></div>`;
 
 // ---------- BUGÜN ----------
 V.bugun = {
   html: () => `<div class="kpis" id="b-k"></div>
     <div class="grid2">
-      <section class="card"><div class="card-h"><h2>Günlük rutinler</h2><a href="#rutin">Tümü</a></div><div id="b-p"></div><div class="rows" id="b-r"></div></section>
+      <section class="card"><div class="card-h"><h2>Günlük işler</h2><a href="#rutin">Tümü</a></div><div id="b-p"></div><div class="rows" id="b-r"></div></section>
       <div class="stack">
         <section class="card" ${can('misafir') ? '' : 'hidden'}><div class="card-h"><h2>Misafir araçlar</h2><button type="button" class="btn ghost sm" data-act="yapgit" data-v="misafir">Araç girişi</button></div><div class="glist" id="b-g"></div></section>
         <section class="card"><div class="card-h"><h2>Sıradaki işler</h2><button type="button" class="lnk" style="text-decoration:none" data-act="yapgit" data-v="isler">İş ekle</button></div><div class="rows" id="b-t"></div></section>
@@ -348,14 +359,14 @@ V.bugun = {
     const next = S.routines.find(r => !r.done);
     const late = openTasks().filter(t => t.due && t.due < today()).length, ov = overs().length;
     $('#b-k').innerHTML = [
-      { h: 'rutin', l: 'Rutinler', v: n, u: ' / ' + tot, p: pct, c: '%' + pct, s: tot - n ? `${tot - n} rutin bekliyor${next ? ', sıradaki ' + next.time : ''}` : 'Bugünün rutinleri tamam' },
+      { h: 'rutin', l: 'Günlük işler', v: n, u: ' / ' + tot, p: pct, c: '%' + pct, s: tot - n ? `${tot - n} iş bekliyor${next ? ', sıradaki ' + next.time : ''}` : 'Bugünün işleri tamam' },
       { h: 'isler', l: 'Açık iş', v: openTasks().length, u: '', p: Math.min(100, openTasks().length * 10), c: late ? late + ' gecikme' : '', warn: late, s: late ? `${late} iş gecikti` : 'Geciken iş yok' },
       { h: 'misafir', l: 'Misafir araç', v: inside().length, u: ' içeride', p: inside().length ? 100 : 0, c: ov ? ov + ' aşım' : '', hot: ov, s: ov ? `${ov} araç süresini aştı` : 'Süre aşımı yok' },
       { h: 'alim', l: 'Bu ay harcama', v: Math.round(S.month.spend).toLocaleString('tr-TR'), u: ' ₺', p: 0, c: S.month.repeats ? S.month.repeats + ' tekrar' : '', warn: S.month.repeats, s: `${S.month.count} alım${S.month.repeats ? ' · ' + S.month.repeats + ' tekrar alım' : ''}` }
     ].filter(k => can({ rutin: 'isler' }[k.h] || k.h)).map(k => `<a class="kpi ${k.hot ? 'hot' : ''}" href="#${k.h}"><div class="l"><span>${k.l}</span>${k.c ? `<span class="chip ${k.hot || k.warn ? 'a' : 'b'}">${k.c}</span>` : ''}</div><div class="v">${k.v}<small>${k.u}</small></div>${k.h === 'alim' ? '' : `<div class="bar"><i style="width:${k.p}%"></i></div>`}<div class="s">${k.s}</div></a>`).join('');
     $('#b-p').innerHTML = `<div class="prog"><div class="bar"><i style="width:${pct}%"></i></div><b>%${pct}</b></div>`;
     const rs = [...S.routines].sort((a, b) => !!a.done - !!b.done || a.time.localeCompare(b.time));
-    $('#b-r').innerHTML = rs.map(r => routineRow(r)).join('') || empty('check', 'Henüz rutin yok. Rutinler bölümünden ekleyin.');
+    $('#b-r').innerHTML = rs.map(r => routineRow(r)).join('') || empty('check', 'Henüz günlük iş yok. Günlük işler bölümünden ekleyin.');
     $('#b-g').innerHTML = inside().sort((a, b) => a.end - b.end).map(guestRow).join('') || empty('car', 'İçeride misafir araç yok');
     $('#b-t').innerHTML = openTasks().slice(0, 5).map(t => taskRow(t)).join('') || empty('list', 'Açık iş yok');
     $('#b-a').innerHTML = S.recentParts.map(p => partCard(p)).join('') || `<div class="card">${empty('box', 'Henüz alım kaydı yok')}</div>`;
@@ -364,20 +375,24 @@ V.bugun = {
 
 // ---------- RUTİNLER ----------
 V.rutin = {
-  html: () => `<div class="grid2">
-    <section class="card"><div class="card-h"><div><h2>Bugün</h2><div class="mute small">Her gün sıfırlanır, eski günler Geçmiş ve Rapor’da durur</div></div></div><div id="r-p"></div><div class="rows" id="r-l"></div></section>
+  rol: '', blok: '',
+  html() { return `<div class="grid2">
+    <section class="card"><div class="card-h"><div><h2>Bugün</h2><div class="mute small">Her gün sıfırlanır, eski günler Geçmiş ve Rapor’da durur</div></div></div><div class="seg kay" id="r-r" role="group" aria-label="Ekip"></div><div class="fbar" style="margin:10px 0 0">${blokSuz('r-b', this.blok)}</div><div id="r-p"></div><div class="rows" id="r-l"></div></section>
     <div class="stack">
-      <section class="card" data-yap="Yeni rutin"><h2 style="margin-bottom:12px">Yeni rutin</h2>
+      <section class="card" data-yap="Yeni günlük iş"><h2 style="margin-bottom:12px">Yeni günlük iş</h2>
         <form class="f" data-form="routine"><label class="l">İş<input name="name" required maxlength="120" placeholder="Örn. Yangın dolabı basınç kontrolü"></label>
         <div class="fr"><label class="l">Saat<input name="time" type="time" value="09:00"></label><label class="l">Ekip<select name="role"><option>Teknik</option><option>Güvenlik</option><option>Bahçe</option><option>Temizlik</option><option>Yönetim</option></select></label></div>
-        <label class="l">Yer<input name="area" maxlength="80" placeholder="Örn. A blok sığınak"></label>
-        <button class="btn">${ic('plus')}Rutini ekle</button></form></section>
+        <div class="fr">${blokAlan()}<label class="l">Yer<input name="area" maxlength="80" placeholder="Örn. sığınak"></label></div>
+        <button class="btn">${ic('plus')}İşi ekle</button></form></section>
       <section class="card"><h2 style="margin-bottom:10px">Son 7 gün</h2><div id="r-w"></div></section>
-    </div></div>`,
+    </div></div>`; },
   update() {
-    const n = S.routines.filter(r => r.done).length, tot = S.routines.length, pct = tot ? Math.round(n / tot * 100) : 0;
+    const roller = [...new Set(S.routines.map(r => r.role))]; if (!roller.includes(this.rol)) this.rol = '';
+    $('#r-r').innerHTML = roller.length < 2 ? '' : ['', ...roller].map(r => `<button type="button" data-act="rrol" data-k="${esc(r)}" aria-pressed="${r === this.rol}">${r === 'Teknik' ? 'Teknik bakım' : esc(r) || 'Hepsi'}</button>`).join('');
+    const L = S.routines.filter(r => (!this.rol || r.role === this.rol) && (!this.blok || r.block === this.blok));
+    const n = L.filter(r => r.done).length, tot = L.length, pct = tot ? Math.round(n / tot * 100) : 0;
     $('#r-p').innerHTML = `<div class="prog"><div class="bar"><i style="width:${pct}%"></i></div><b>${n}/${tot}</b></div>`;
-    $('#r-l').innerHTML = S.routines.map(r => routineRow(r, true)).join('') || empty('check', 'Henüz rutin yok');
+    $('#r-l').innerHTML = L.map(r => routineRow(r, true)).join('') || empty('check', S.routines.length ? 'Bu seçime uyan iş yok' : 'Henüz günlük iş yok');
     $('#r-w').innerHTML = `<div class="chart" style="height:120px;gap:8px">${S.week.map((d, i) => `<i class="${d.total && d.done / d.total < .75 && i < 6 ? 'a' : ''}" style="height:${d.total ? Math.max(3, d.done / d.total * 100) : 3}%" title="${dShort(d.day)}: ${d.done}/${d.total}"></i>`).join('')}</div>
       <div class="chart-x">${S.week.map((d, i) => `<span>${i === 6 ? 'bugün' : new Date(d.day + 'T12:00').toLocaleDateString('tr-TR', { weekday: 'short' })}</span>`).join('')}</div>`;
   }
@@ -385,19 +400,21 @@ V.rutin = {
 
 // ---------- İŞLER ----------
 V.isler = {
-  html: () => `<div class="grid2">
-    <section class="card"><div class="card-h"><h2>Açık işler</h2><span class="mute small" id="i-n"></span></div><div class="rows" id="i-o"></div>
-      <h2 style="margin:26px 0 8px">Son 30 günde bitenler</h2><div class="rows" id="i-d"></div></section>
+  blok: '', sayfa: 1,
+  html() { return `<div class="grid2">
+    <section class="card"><div class="card-h"><h2>Açık işler</h2><span class="mute small" id="i-n"></span></div><div class="fbar">${blokSuz('i-b', this.blok)}</div><div class="rows" id="i-o"></div>
+      <div class="card-h" style="margin:26px 0 8px"><h2>Son 30 günde yapılanlar</h2><span class="mute small" id="i-dn"></span></div><div class="rows" id="i-d"></div></section>
     <section class="card" data-yap="İş ekle"><h2 style="margin-bottom:12px">İş ekle</h2>
       <form class="f" data-form="task"><label class="l">Ne yapılacak<input name="title" required maxlength="160" placeholder="Örn. Kapalı otopark rampa boyası"></label>
       <div class="fr"><label class="l">Kime<select name="assignee" id="t-who"></select></label><label class="l">Son tarih<input name="due" type="date"></label><label class="l">Öncelik<select name="prio"><option>orta</option><option>yüksek</option><option>düşük</option></select></label></div>
-      <label class="l">Not<input name="note" maxlength="300" placeholder="İsteğe bağlı"></label>
-      <button class="btn">${ic('plus')}İşi ekle</button></form></section></div>`,
+      ${blokAlan()}<label class="l">Not<input name="note" maxlength="300" placeholder="İsteğe bağlı"></label>
+      <button class="btn">${ic('plus')}İşi ekle</button></form></section></div>`; },
   update(fromRefresh) {
-    const o = openTasks(), d = S.tasks.filter(t => t.status === 'done').sort((a, b) => b.done_at - a.done_at);
+    const bu = t => !this.blok || t.block === this.blok, o = openTasks().filter(bu), d = S.tasks.filter(t => t.status === 'done' && bu(t)).sort((a, b) => b.done_at - a.done_at);
+    this.sayfa = Math.max(1, Math.min(this.sayfa, Math.ceil(d.length / PAY.SAYFA))); $('#i-dn').textContent = d.length ? `${d.length} iş` : '';
     $('#i-n').textContent = o.length + ' açık iş';
     $('#i-o').innerHTML = o.map(t => taskRow(t, true)).join('') || empty('list', 'Açık iş yok');
-    $('#i-d').innerHTML = d.map(t => taskRow(t, true)).join('') || empty('check', 'Henüz biten iş yok');
+    $('#i-d').innerHTML = d.slice((this.sayfa - 1) * PAY.SAYFA, this.sayfa * PAY.SAYFA).map(t => taskRow(t, true)).join('') + PAY.sayfala(d.length, this.sayfa, 'isayfa') || empty('check', 'Henüz biten iş yok');
     if (!fromRefresh) {
       $('#t-who').innerHTML = '<option value="">Atanmadı</option>' + S.staff.map(n => `<option ${n === me.name ? 'selected' : ''}>${esc(n)}</option>`).join('');
       $('[data-form=task] [name=due]').value = dkey(Date.now() + D);
@@ -408,10 +425,10 @@ V.isler = {
 // ---------- ARIZA VE ALIM ----------
 let photoData = '', dupT = null;
 V.alim = {
-  parts: [], cats: [],
-  html: () => `<div class="split">
+  parts: [], cats: [], blok: '',
+  html() { return `<div class="split">
     <section class="main stack" style="gap:14px">
-      <label class="search">${ic('search')}<input id="a-q" type="search" placeholder="Parça, yer ya da tedarikçi ara: hidrofor, bariyer, LED…" aria-label="Alım kayıtlarında ara"></label>
+      <label class="search">${ic('search')}<input id="a-q" type="search" placeholder="Parça, yer ya da tedarikçi ara: hidrofor, bariyer, LED…" aria-label="Alım kayıtlarında ara"></label>${S?.bloklar?.length ? `<div class="fbar" style="margin:0">${blokSuz('a-b', this.blok)}</div>` : ''}
       <div id="a-h"></div><div class="cards" id="a-l"></div>
     </section>
     <section class="aside card" data-yap="Yeni alım kaydı"><h2 style="margin-bottom:12px">Yeni alım kaydı</h2>
@@ -421,19 +438,20 @@ V.alim = {
         <div id="a-dup"></div>
         <div class="fr"><label class="l">Nereye<input name="place" maxlength="80" placeholder="Örn. Kazan dairesi"></label><label class="l">Kategori<select name="category" id="a-cat"></select></label></div>
         <div class="fr"><label class="l">Adet<input name="qty" type="number" min="1" step="any" value="1" inputmode="decimal"></label><label class="l">Tutar (₺)<input name="cost" type="number" min="0" step="any" inputmode="decimal" placeholder="0"></label></div>
+        <div class="fr">${blokAlan()}<label class="l">Garanti sonu<input name="warranty" type="date" min="${dkey(Date.now())}"></label></div>
         <label class="l">Tedarikçi<input name="vendor" maxlength="80" placeholder="Nereden alındı"></label>
         <label class="l">Arıza notu<textarea name="note" maxlength="400" placeholder="Ne bozuldu, neden değişti?"></textarea></label>
         <button class="btn" id="a-save">Kaydet</button>
-      </form></section></div>`,
+      </form></section></div>`; },
   async update(fromRefresh) {
     const q = $('#a-q')?.value || '';
-    const r = await api('/parts' + (q ? '?q=' + encodeURIComponent(q) : ''));
+    const r = await api(`/parts?q=${encodeURIComponent(q)}&block=${encodeURIComponent(this.blok)}`);
     this.parts = r.parts;
     if (!fromRefresh) { $('#a-cat').innerHTML = r.categories.map(c => `<option>${esc(c)}</option>`).join(''); photoData = ''; }
     const h = $('#a-h');
     if (q && this.parts.length) { const l = this.parts[0]; h.innerHTML = `<div class="dup"><h4>${ic('warn')}${this.parts.length} kayıt bulundu</h4><div class="note">En son <b>${esc(l.name)}</b> ${ago(l.date)} (${dFull(l.date)}) ${esc(l.place || '')} için alındı. Alan: ${esc(l.staff_name)}, ${tl(l.cost)}.</div></div>`; }
     else h.innerHTML = q ? `<div class="mute">“${esc(q)}” için kayıt yok. Bu parça daha önce alınmamış.</div>` : '';
-    $('#a-l').innerHTML = this.parts.map(p => partCard(p, true)).join('') || (q ? '' : `<div class="card">${empty('box', 'Henüz alım kaydı yok')}</div>`);
+    $('#a-l').innerHTML = this.parts.map(p => partCard(p, true)).join('') || (q ? '' : `<div class="card">${empty('box', this.blok ? 'Bu blokta alım kaydı yok' : 'Henüz alım kaydı yok')}</div>`);
   }
 };
 async function dupCheck() {
@@ -444,7 +462,7 @@ async function dupCheck() {
   const last = r.parts[0], days = Math.round((Date.now() - last.date) / D);
   box.innerHTML = `<div class="dup" role="status"><h4>${ic('warn')}Bu parça ${r.total > 1 ? r.total + ' kez' : 'daha önce'} alınmış</h4>
     ${r.parts.slice(0, 3).map(p => `<div class="dupi">${p.photo ? `<button type="button" class="thumb" data-act="zoom" data-src="${esc(photoUrl(p.photo))}" aria-label="Fotoğrafı büyüt"><img src="${esc(photoUrl(p.photo))}" alt=""></button>` : `<span class="thumb">${ic('wrench')}</span>`}<div style="flex:1;min-width:0"><div style="display:flex;justify-content:space-between;gap:8px"><b style="font-size:14.5px">${ago(p.date)}</b><b style="white-space:nowrap">${tl(p.cost)}</b></div><div class="small mute">${dShort(p.date)} · ${esc([p.place, first(p.staff_name)].filter(Boolean).join(' · '))}</div></div></div>`).join('')}
-    <div class="note">Son alımdan bu yana ${days} gün geçti.${days <= 90 ? ' Garanti kapsamında olabilir, eski kaydı kontrol edin.' : ''} Yine de yeni alım yapıldıysa kaydedebilirsiniz.</div></div>`;
+    <div class="note">Son alımdan bu yana ${days} gün geçti.${last.warranty ? (last.warranty >= today() ? ` Garantisi ${dFull(last.warranty)} gününe kadar sürüyor.` : ' Garantisi bitmiş.') : days <= 90 ? ' Garanti kapsamında olabilir, eski kaydı kontrol edin.' : ''} Yine de yeni alım yapıldıysa kaydedebilirsiniz.</div></div>`;
 }
 function readPhoto(file, m = 1280) {
   return new Promise((ok, no) => {
@@ -591,7 +609,7 @@ function vehicleDialog(v) {
 let csvText = '';
 const rowsToCsv = rows => { const n = Math.max(0, ...rows.map(r => r.length)); return rows.map(r => Array.from({ length: n }, (_, i) => '"' + String(r[i] ?? '').replace(/\s+/g, ' ').trim().replace(/"/g, '""') + '"').join(';')).join('\r\n'); };
 /** .xlsx dosyasının ilk sayfasını satırlara çevirir (zip + XML, ek kütüphane yok). */
-async function readXlsx(buf) {
+async function readXlsx(buf, ondalik) {
   const dv = new DataView(buf), u8 = new Uint8Array(buf), files = {};
   let e = buf.byteLength - 22;
   while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--;
@@ -626,13 +644,15 @@ async function readXlsx(buf) {
       i = ref ? [...ref[0]].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1 : i + 1;
       // Telefon gibi uzun sayılar 5.55E9 biçiminde gelebilir.
       out[i] = t === 's' ? shared[+v] : t === 'inlineStr' ? str(c) : !t && /e/i.test(v) ? String(Number(v)) : v;
+      // Para ve sayaç okurken: Excel ondalığı noktayla saklar, 945.123 binlik sanılmasın.
+      if (ondalik && (!t || t === 'n') && /^\d+\.\d+$/.test(out[i])) out[i] = String(Math.round(Number(out[i]) * 1000) / 1000).replace('.', ',');
     }
     return Array.from(out, x => x ?? '');
   }).filter(r => r.some(x => String(x).trim()));
 }
-async function fileToCsv(file) {
+async function fileToCsv(file, { ondalik = false } = {}) {
   const buf = await file.arrayBuffer(), h = new Uint8Array(buf.slice(0, 4));
-  if (h[0] === 0x50 && h[1] === 0x4b) return rowsToCsv(await readXlsx(buf));
+  if (h[0] === 0x50 && h[1] === 0x4b) return rowsToCsv(await readXlsx(buf, ondalik));
   if (h[0] === 0xd0 && h[1] === 0xcf) throw new Error('Bu eski bir Excel dosyası (.xls). Excel’de açıp “Farklı Kaydet” ile .xlsx olarak kaydedin.');
   let text;
   try { text = new TextDecoder(h[0] === 0xff && h[1] === 0xfe ? 'utf-16le' : 'utf-8', { fatal: true }).decode(buf); }
@@ -669,7 +689,7 @@ V.gecmis = {
   html() {
     return `<div class="split"><section class="main card">
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:6px"><label class="search" style="flex:1 1 260px">${ic('search')}<input id="h-q" type="search" placeholder="${can('alim') ? 'Plaka, parça, kişi ara…' : 'Geçmişte ara…'}" aria-label="Geçmişte ara"></label>
-      <div class="seg kay" role="group" aria-label="Tür" id="h-k">${[['', 'Hepsi'], ...[['rutin', 'Rutin', 'isler'], ['iş', 'İş', 'isler'], ['alım', 'Alım', 'alim'], ['misafir', 'Misafir', 'misafir'], ['araç', 'Araç', 'araclar'], ['ödeme', 'Ödeme', 'odemeler'], ['duyuru', 'Duyuru', 'duyurular']].filter(k => can(k[2])), ...(me.manager ? [['ekip', 'Ekip'], ...(KSIZ ? [] : [['kamera', 'Kamera']])] : [])].map(([k, l]) => `<button type="button" data-act="hkind" data-k="${k}" aria-pressed="${this.kind === k}">${l}</button>`).join('')}</div></div>
+      <div class="seg kay" role="group" aria-label="Tür" id="h-k">${[['', 'Hepsi'], ...[['rutin', 'Günlük iş', 'isler'], ['iş', 'İş', 'isler'], ['alım', 'Alım', 'alim'], ['misafir', 'Misafir', 'misafir'], ['araç', 'Araç', 'araclar'], ['ödeme', 'Ödeme', 'odemeler'], ['duyuru', 'Duyuru', 'duyurular'], ['firma', 'Firma', 'firma'], ['tutanak', 'Tutanak', 'tutanak'], ['devriye', 'Devriye', 'devriye'], ['tüketim', 'Tüketim', 'tuketim']].filter(k => can(k[2])), ...(me.manager ? [['ekip', 'Ekip'], ...(KSIZ ? [] : [['kamera', 'Kamera']])] : [])].map(([k, l]) => `<button type="button" data-act="hkind" data-k="${k}" aria-pressed="${this.kind === k}">${l}</button>`).join('')}</div></div>
       <div id="h-l"></div><div id="h-m" style="text-align:center;margin-top:14px"></div></section>
       ${bekci() ? '<aside class="aside card masada"><h2 style="margin-bottom:8px">Araç hareketleri</h2><div class="mute small">Misafir araç girişleri, çıkışları, süre aşımları ve kayıtlı araç değişiklikleri burada kalır. Plakayla arayabilirsin.</div></aside>' : `<aside class="aside card masada"><h2 style="margin-bottom:8px">Kim, ne zaman, ne yaptı</h2><div class="mute small">Her tik, iş, alım ve araç hareketi burada kalır. Belli bir dönemi yönetime göstermek için Rapor bölümünden tarih aralığı seçip PDF indirin.</div><a class="btn ghost sm" style="margin-top:12px" href="#rapor">${ic('chart')}Rapora git</a></aside>`}</div>`;
   },
@@ -681,7 +701,7 @@ V.gecmis = {
     this.more = r.more;
     const by = new Map();
     for (const e of this.events) { const k = dkey(e.t); if (!by.has(k)) by.set(k, []); by.get(k).push(e); }
-    const icn = { rutin: 'check', 'iş': 'list', 'alım': 'wrench', misafir: 'car', 'araç': 'garage', ekip: 'users', 'ödeme': 'wallet', duyuru: 'bell' };
+    const icn = { rutin: 'check', 'iş': 'list', 'alım': 'wrench', misafir: 'car', 'araç': 'garage', ekip: 'users', 'ödeme': 'wallet', duyuru: 'bell', firma: 'box', tutanak: 'edit', devriye: 'shield', 'tüketim': 'drop' };
     $('#h-l').innerHTML = [...by.entries()].map(([k, es]) => `<div class="day"><h3>${esc(dLong(k))}</h3>${es.map(e => `<div class="ev"><span class="ei ${/doldu|aştı/.test(e.text) ? 'a' : ''}">${ic(icn[e.kind] || 'clock')}</span><div class="tx"><div>${esc(e.text)}</div><div class="small mute">${esc(e.who)}</div></div>${e.photo ? `<button type="button" class="thumb" data-act="zoom" data-src="${esc(photoUrl(e.photo))}" aria-label="Fotoğrafı büyüt" style="width:46px;height:46px"><img src="${esc(photoUrl(e.photo))}" alt="" loading="lazy"></button>` : ''}<time>${hm(e.t)}</time></div>`).join('')}</div>`).join('') || empty('hist', 'Bu aramaya uyan kayıt yok');
     $('#h-m').innerHTML = this.more ? '<button type="button" class="btn ghost" data-act="hmore">Daha eski kayıtlar</button>' : '';
   }
@@ -696,19 +716,20 @@ const PRESETS = {
   uc: () => { const d = new Date(); return [dkey(new Date(d.getFullYear(), d.getMonth() - 2, 1)), dkey(d)]; }
 };
 V.rapor = {
-  preset: 'ay', from: null, to: null, data: null,
+  preset: 'ay', from: null, to: null, data: null, blok: '',
   html() {
     if (!this.from) [this.from, this.to] = PRESETS.ay();
     return `<section class="card noprint"><div class="range">
       <div class="seg" role="group" aria-label="Hazır aralık">${[['hafta', 'Bu hafta'], ['ay', 'Bu ay'], ['gecen', 'Geçen ay'], ['uc', 'Son 3 ay']].map(([k, l]) => `<button type="button" data-act="rpre" data-k="${k}" aria-pressed="${this.preset === k}">${l}</button>`).join('')}</div>
       <label class="l">Başlangıç<input type="date" id="r-from" value="${this.from}" max="${dkey(Date.now())}"></label>
       <label class="l">Bitiş<input type="date" id="r-to" value="${this.to}" max="${dkey(Date.now())}"></label>
+      ${S?.bloklar?.length ? `<label class="l">Blok${blokSuz('r-blok', this.blok)}</label>` : ''}
       <button type="button" class="btn" data-act="rprint" style="margin-left:auto">${ic('down')}PDF indir</button></div>
       <div class="small mute" style="margin-top:8px">PDF indir, yazdırma penceresini açar. Hedef olarak “PDF olarak kaydet” seçin.</div></section>
       <div id="rep"><div class="report">${empty('chart', 'Rapor hazırlanıyor…')}</div></div>`;
   },
   async update() {
-    const r = this.data = await api(`/report?from=${this.from}&to=${this.to}`);
+    const r = this.data = await api(`/report?from=${this.from}&to=${this.to}&block=${encodeURIComponent(this.blok)}`); if (!$('#rep')) return;
     const pct = r.routines.total ? Math.round(r.routines.done / r.routines.total * 100) : 0;
     const range = r.from === r.to ? dFull(r.from) : `${dFull(r.from)} – ${dFull(r.to)}`;
     let days = r.days.map(d => ({ label: d.day, v: d.total ? d.done / d.total : 0, t: `${dShort(d.day)}: ${d.done}/${d.total}` }));
@@ -717,27 +738,27 @@ V.rapor = {
     const maxMiss = Math.max(1, ...r.missed.map(m => m.days));
     const people = r.people.filter(p => p.rutin + p.is + p.alim + p.misafir > 0);
     $('#rep').innerHTML = `<article class="report">
-      <header class="rhead"><div class="k"><i>K</i>${esc(r.site)} · ${esc(range)}</div>
-        <h1>Rutinler %${pct} oranında yapıldı, ${r.tasks.done} iş tamamlandı</h1></header>
+      <header class="rhead"><div class="k"><i>K</i>${esc(r.site)}${r.block ? ', ' + esc(blokAd(r.block)) : ''} · ${esc(range)}</div>
+        <h1>Günlük işler %${pct} oranında yapıldı, ${r.tasks.done} iş tamamlandı</h1></header>
       ${r.parts.repeats.length ? `<div class="alert soft"><span class="ic">${ic('warn')}</span><div class="tx"><b>Tekrar alınan parça: ${r.parts.repeats.map(x => `${esc(x.name)} (${x.times} kez)`).join(', ')}</b><span>Garanti ve tedarikçi kontrol edilmeli.</span></div></div>` : ''}
       <section class="rk">
-        <div><span class="l">Rutin tamamlama</span><span class="n">%${pct}</span><span class="s">${r.routines.total} rutinden ${r.routines.done}</span></div>
+        <div><span class="l">Günlük işler</span><span class="n">%${pct}</span><span class="s">${r.routines.total} işten ${r.routines.done} tanesi</span></div>
         <div><span class="l">Biten iş</span><span class="n">${r.tasks.done}</span><span class="s">${r.tasks.created} iş açıldı${r.tasks.late ? ` · ${r.tasks.late} gecikmede` : ''}</span></div>
         <div><span class="l">Harcama</span><span class="n">${tl(r.parts.spend)}</span><span class="s">${r.parts.count} alım${r.parts.repeats.length ? ` · ${r.parts.repeats.length} tekrar` : ''}</span></div>
         <div><span class="l">Misafir araç</span><span class="n ${r.guests.over ? 'a' : ''}">${r.guests.count}</span><span class="s">${r.guests.over ? `${r.guests.over} araç süreyi aştı` : 'Süre aşımı yok'}</span></div>
       </section>
-      <section><div class="card-h"><h2>${days.length === r.days.length ? 'Günlük' : 'Haftalık'} rutin tamamlama</h2><span class="small mute">Turuncu: %75’in altı</span></div>
-        <div class="chart" role="img" aria-label="Rutin tamamlama oranları">${days.map(d => `<i class="${d.v < .75 ? 'a' : ''}" style="height:${Math.max(2, d.v * 100)}%" title="${esc(d.t)}"></i>`).join('')}</div>
+      <section><div class="card-h"><h2>${days.length === r.days.length ? 'Gün gün' : 'Hafta hafta'} yapılan işler</h2><span class="small mute">Turuncu: %75’in altı</span></div>
+        <div class="chart" role="img" aria-label="Günlük işlerin yapılma oranı">${days.map(d => `<i class="${d.v < .75 ? 'a' : ''}" style="height:${Math.max(2, d.v * 100)}%" title="${esc(d.t)}"></i>`).join('')}</div>
         <div class="chart-x"><span>${dShort(days[0].label)}</span>${days.length > 2 ? `<span>${dShort(days[Math.floor(days.length / 2)].label)}</span>` : ''}<span>${dShort(days[days.length - 1].label)}</span></div></section>
       <div class="r2">
-        <section><h2 style="margin-bottom:8px">En çok atlanan rutinler</h2>${r.missed.map(m => `<div class="rr"><span style="font-weight:600">${esc(m.name)}</span><div class="bar ${m.days >= maxMiss * .6 ? 'hot' : ''}"><i style="width:${m.days / maxMiss * 100}%"></i></div><b>${m.days} gün</b></div>`).join('') || '<div class="mute">Atlanan rutin yok.</div>'}</section>
-        <section><h2 style="margin-bottom:8px">Kim ne yaptı</h2>${people.length ? `<table class="tbl rtbl"><thead><tr><th>Kişi</th><th>Rutin</th><th>İş</th><th>Alım</th><th>Misafir</th></tr></thead><tbody>${people.map(p => `<tr style="cursor:default"><td style="font-weight:600">${esc(p.name)}</td><td>${p.rutin}</td><td>${p.is}</td><td>${p.alim}</td><td>${p.misafir}</td></tr>`).join('')}</tbody></table>` : '<div class="mute">Bu aralıkta kayıt yok.</div>'}</section>
+        <section><h2 style="margin-bottom:8px">En çok atlanan günlük işler</h2>${r.missed.map(m => `<div class="rr"><span style="font-weight:600">${esc(m.name)}</span><div class="bar ${m.days >= maxMiss * .6 ? 'hot' : ''}"><i style="width:${m.days / maxMiss * 100}%"></i></div><b>${m.days} gün</b></div>`).join('') || '<div class="mute">Atlanan rutin yok.</div>'}</section>
+        <section><h2 style="margin-bottom:8px">Kim ne yaptı</h2>${people.length ? `<table class="tbl rtbl"><thead><tr><th>Kişi</th><th>Günlük</th><th>İş</th><th>Alım</th><th>Misafir</th></tr></thead><tbody>${people.map(p => `<tr style="cursor:default"><td style="font-weight:600">${esc(p.name)}</td><td>${p.rutin}</td><td>${p.is}</td><td>${p.alim}</td><td>${p.misafir}</td></tr>`).join('')}</tbody></table>` : '<div class="mute">Bu aralıkta kayıt yok.</div>'}</section>
       </div>
       ${r.parts.byCat.length ? `<section><h2 style="margin-bottom:10px">Harcama dağılımı · ${tl(r.parts.spend)}</h2>
         <div class="stackbar" role="img" aria-label="Harcama dağılımı">${r.parts.byCat.filter(c => c[1] > 0).map(([c, v], i) => `<div style="flex:${v};background:${spendCols[i % spendCols.length]}" title="${esc(c)}: ${tl(v)}"></div>`).join('')}</div>
         <div class="legend">${r.parts.byCat.map(([c, v], i) => `<span><i style="background:${spendCols[i % spendCols.length]}"></i><b>${esc(c)}</b><span class="mute">${tl(v)}</span></span>`).join('')}</div></section>` : ''}
       <div class="r2">
-        <section><h2 style="margin-bottom:8px">Biten işler (${r.tasks.doneList.length})</h2>${r.tasks.doneList.length ? `<table class="tbl rtbl"><tbody>${r.tasks.doneList.map(t => `<tr style="cursor:default"><td class="mute" style="white-space:nowrap">${dShort(t.done_at)}</td><td>${esc(t.title)}</td><td class="mute">${esc(first(t.done_by || ''))}</td></tr>`).join('')}</tbody></table>` : '<div class="mute">Bu aralıkta biten iş yok.</div>'}</section>
+        <section><h2 style="margin-bottom:8px">Yapılan işler (${r.tasks.doneList.length})</h2>${r.tasks.doneList.length ? `<table class="tbl rtbl"><tbody>${r.tasks.doneList.map(t => `<tr style="cursor:default"><td class="mute" style="white-space:nowrap">${dShort(t.done_at)}</td><td>${esc(t.title)}${r.block || !t.block ? '' : `<div class="small mute dar">${esc(blokAd(t.block))}</div>`}</td>${r.block || !r.bloklar.length ? '' : `<td class="mute genis" style="white-space:nowrap">${esc(blokAd(t.block))}</td>`}<td class="mute">${esc(first(t.done_by || ''))}</td></tr>`).join('')}</tbody></table>` : '<div class="mute">Bu aralıkta biten iş yok.</div>'}</section>
         <section><h2 style="margin-bottom:8px">Satın almalar (${r.parts.list.length})</h2>${r.parts.list.length ? `<table class="tbl rtbl"><tbody>${r.parts.list.map(p => `<tr style="cursor:default"><td class="mute" style="white-space:nowrap">${dShort(p.date)}</td><td>${esc(p.name)}${p.repeat > 1 ? ' <span class="chip a">tekrar</span>' : ''}<div class="small mute">${esc(p.place || '')}</div></td><td style="text-align:right;white-space:nowrap;font-weight:700">${tl(p.cost)}</td></tr>`).join('')}</tbody></table>` : '<div class="mute">Bu aralıkta alım yok.</div>'}</section>
       </div>
       ${r.tasks.openList.length ? `<section><h2 style="margin-bottom:8px">Devam eden işler (${r.tasks.openList.length})</h2><div class="rows">${r.tasks.openList.map(t => `<div class="row"><span class="dot" style="background:${t.due && t.due < today() ? 'var(--acc)' : 'var(--brand)'}"></span><div class="tx">${esc(t.title)}</div><span class="small mute">${t.due ? dShort(t.due) : ''}${t.assignee ? ' · ' + esc(first(t.assignee)) : ''}</span></div>`).join('')}</div></section>` : ''}
@@ -810,6 +831,22 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && !$('dialog[open]'))
 // Klavye açılınca alttan açılan sayfa klavyenin üstünde kalır.
 if (window.visualViewport) { const kb = () => document.documentElement.style.setProperty('--kb', (visualViewport.scale > 1.01 ? 0 : Math.max(0, Math.round(innerHeight - visualViewport.height - visualViewport.offsetTop))) + 'px'); visualViewport.addEventListener('resize', kb); visualViewport.addEventListener('scroll', kb); }
 
+/** Yalnız verilen içeriği yazdırır (PDF). */
+async function yazdir(html) {
+  $('#yaz')?.remove(); const y = document.createElement('div'); y.id = 'yaz'; y.innerHTML = html; document.body.append(y); document.documentElement.classList.add('yazdir');
+  await Promise.all([...y.querySelectorAll('img')].map(i => i.decode?.().catch(() => {})));
+  const bit = () => { document.documentElement.classList.remove('yazdir'); y.remove(); }; addEventListener('afterprint', bit, { once: true }); window.print();
+}
+/** Fotoğrafı küçültür, PDF'i olduğu gibi okur. */
+async function belgeOku(f) {
+  try {
+    if (f.type !== 'application/pdf' && !/\.pdf$/i.test(f.name)) return { name: f.name, data: await readPhoto(f, 2000) };
+    if (f.size > 4 * 1024 * 1024) { toast('PDF en fazla 4 MB olabilir', { hot: true }); return null; }
+    const d = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(f); });
+    return { name: f.name, data: d.replace(/^data:[^;,]*/, 'data:application/pdf') };
+  } catch { toast('Dosya okunamadı. Fotoğraf ya da PDF seç.', { hot: true }); return null; }
+}
+
 // ---------- olaylar ----------
 
 document.addEventListener('click', e => {
@@ -818,7 +855,7 @@ document.addEventListener('click', e => {
   const a = b.dataset.act, id = b.dataset.id;
   const run = {
     tick: () => once('t' + id, async () => { b.closest('.row')?.classList.toggle('done'); await post(`/routines/${id}/tick`); }),
-    delr: () => once('dr' + id, async () => { await api(`/routines/${id}`, { method: 'DELETE' }); toast('Rutin silindi', { undo: () => post(`/routines/${id}/restore`) }); }),
+    delr: () => once('dr' + id, async () => { await api(`/routines/${id}`, { method: 'DELETE' }); toast('Günlük iş silindi', { undo: () => post(`/routines/${id}/restore`) }); }),
     ttask: () => once('tt' + id, async () => { b.closest('.row')?.classList.toggle('done'); await post(`/tasks/${id}/toggle`); }),
     delt: () => once('dt' + id, async () => { await api(`/tasks/${id}`, { method: 'DELETE' }); toast('İş silindi', { undo: () => post(`/tasks/${id}/restore`) }); }),
     delp: () => once('dp' + id, async () => { await api(`/parts/${id}`, { method: 'DELETE' }); toast('Alım kaydı silindi', { undo: () => post(`/parts/${id}/restore`) }); }),
@@ -837,7 +874,7 @@ document.addEventListener('click', e => {
       closeMore();
       const sc = document.createElement('div'); sc.className = 'scrim'; sc.onclick = closeMore;
       const m = document.createElement('div'); m.className = 'more'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Diğer bölümler');
-      m.innerHTML = '<div class="more-h"><b>Diğer bölümler</b><button type="button" class="iconbtn" data-act="morex" aria-label="Kapat">' + ic('x') + '</button></div><div class="more-l">' + navList().filter(n => !tabList().some(t => t[0] === n[0])).map(([k, l, i]) => `<a href="#${k}" ${view === k ? 'class="on" aria-current="page"' : ''}>${ic(i)}<span>${l}</span></a>`).join('') + `<button type="button" class="ma" data-act="bildirim">${ic('bell')}<span>Bildirimler</span></button>${KUR.olur() ? `<button type="button" class="ma" data-act="kur">${ic('phone')}<span>Ana ekrana ekle</span></button>` : ''}</div>` + `<button type="button" class="ma cikis" data-act="logout">${ic('logout')}Çıkış yap (${esc(first(me.name))})</button>`;
+      m.innerHTML = '<div class="more-h"><b>Diğer bölümler</b><button type="button" class="iconbtn" data-act="morex" aria-label="Kapat">' + ic('x') + '</button></div><div class="more-l">' + navList().filter(n => !tabList().some(t => t[0] === n[0])).map(([k, l, i, , g], n, a) => `${g && g !== a[n - 1]?.[4] ? `<h3>${g}</h3>` : ''}<a href="#${k}" ${view === k ? 'class="on" aria-current="page"' : ''}>${ic(i)}<span>${l}</span></a>`).join('') + `<button type="button" class="ma" data-act="bildirim">${ic('bell')}<span>Bildirimler</span></button>${KUR.olur() ? `<button type="button" class="ma" data-act="kur">${ic('phone')}<span>Ana ekrana ekle</span></button>` : ''}</div>` + `<button type="button" class="ma cikis" data-act="logout">${ic('logout')}Çıkış yap (${esc(first(me.name))})</button>`;
       document.body.append(sc, m);
     },
     morex: closeMore,
@@ -853,10 +890,12 @@ document.addEventListener('click', e => {
     hmore: () => V.gecmis.update(false, true),
     rpre: () => { const R = V.rapor; R.preset = b.dataset.k; [R.from, R.to] = PRESETS[R.preset](); $('#r-from').value = R.from; $('#r-to').value = R.to; $$('[data-act=rpre]').forEach(x => x.setAttribute('aria-pressed', x === b)); R.update(); },
     rprint: () => window.print(),
+    rrol: () => { V.rutin.rol = b.dataset.k; V.rutin.update(); },
+    isayfa: () => { V.isler.sayfa = +b.dataset.s; V.isler.update(true); },
     spin: () => openDlg(`<form class="dl f" data-form="pin" data-id="${id}"><div class="dl-h"><h2>${esc(b.dataset.n)} için yeni şifre</h2><button type="button" class="iconbtn" data-act="dlgx" aria-label="Kapat">${ic('x')}</button></div><label class="l">Yeni şifre<input name="password" type="text" required minlength="6" maxlength="72" autocomplete="new-password" placeholder="en az 6 karakter"></label><div class="small mute">Bu kişinin açık oturumları kapanır, yeni şifreyle tekrar girer.</div><div class="dl-f"><button type="button" class="btn ghost" data-act="dlgx">Vazgeç</button><button class="btn">Kaydet</button></div></form>`),
     syetki: () => yetkiDlg(id),
     sact: () => once('sa' + id, async () => { await api(`/staff/${id}`, { method: 'PUT', body: { active: b.dataset.on === '1' } }); V.ekip.update(); })
-  }[a] || (PAY.acts[a] && (() => PAY.acts[a](b, id))) || (DUY.acts[a] && (() => DUY.acts[a](b, id))) || (KAPI.acts[a] && (() => KAPI.acts[a](b, id))) || (KAM.acts[a] && (() => KAM.acts[a](b, id))) || [VAR, NOT, ARA, HES, KUTU, KUR].filter(m => m.acts[a]).map(m => () => m.acts[a](b, id))[0];
+  }[a] || (PAY.acts[a] && (() => PAY.acts[a](b, id))) || (DUY.acts[a] && (() => DUY.acts[a](b, id))) || (KAPI.acts[a] && (() => KAPI.acts[a](b, id))) || (KAM.acts[a] && (() => KAM.acts[a](b, id))) || [VAR, NOT, ARA, HES, KUTU, KUR, ...EK].filter(m => m.acts[a]).map(m => () => m.acts[a](b, id))[0];
   // İstek hataları api() içinde zaten ekrana yazılır.
   if (run) { e.preventDefault(); Promise.resolve(run()).catch(() => {}); }
 });
@@ -882,8 +921,8 @@ document.addEventListener('submit', async e => {
     if (PAY.forms[kind]) await PAY.forms[kind](f);
     if (DUY.forms[kind]) await DUY.forms[kind](f);
     if (KAPI.forms[kind]) await KAPI.forms[kind](f);
-    for (const m of [KAM, VAR, NOT, HES]) if (m.forms[kind]) await m.forms[kind](f);
-    if (kind === 'routine') { await post('/routines', fd(f)); f.reset(); toast('Rutin eklendi'); }
+    for (const m of [KAM, VAR, NOT, HES, ...EK]) if (m.forms[kind]) await m.forms[kind](f);
+    if (kind === 'routine') { await post('/routines', fd(f)); f.reset(); toast('Günlük iş eklendi'); }
     if (kind === 'task') { const b = fd(f); await post('/tasks', b); f.reset(); $('#t-who').value = me.name; f.due.value = dkey(Date.now() + D); toast('İş eklendi' + (b.assignee ? ', ' + first(b.assignee) + ' görecek' : '')); }
     if (kind === 'part') { await post('/parts', { ...fd(f), photo: photoData || undefined }); f.reset(); photoData = ''; $('#a-dup').innerHTML = ''; $('#a-ph .pi').innerHTML = ic('cam'); $('#a-ph b').textContent = 'Fotoğraf çek'; toast('Alım kaydedildi'); }
     if (kind === 'guest') await submitGuest(false);
@@ -905,7 +944,7 @@ document.addEventListener('submit', async e => {
   } catch {} finally { if (btn) btn.disabled = false; }
 });
 document.addEventListener('input', e => {
-  PAY.onInput(e); NOT.onInput(e); ARA.onInput(e); VAR.onInput(e);
+  PAY.onInput(e); NOT.onInput(e); ARA.onInput(e); VAR.onInput(e); SAH.onInput(e);
   const id = e.target.id;
   if (id === 'a-q') { clearTimeout(dupT); dupT = setTimeout(() => V.alim.update(true), 250); }
   if (id === 'a-name') { clearTimeout(dupT); dupT = setTimeout(dupCheck, 300); }
@@ -915,8 +954,12 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', async e => {
   if (['f-file', 'hs-file'].includes(e.target.id)) yapKapat();
-  PAY.onChange(e).catch(() => {}); DUY.onChange(e); VAR.onChange(e);
+  PAY.onChange(e).catch(() => {}); DUY.onChange(e); VAR.onChange(e); for (const m of EK) m.onChange(e);
   const id = e.target.id;
+  if (id === 'i-b') { V.isler.blok = e.target.value; V.isler.sayfa = 1; V.isler.update(true); }
+  if (id === 'r-b') { V.rutin.blok = e.target.value; V.rutin.update(); }
+  if (id === 'a-b') { V.alim.blok = e.target.value; V.alim.update(true); }
+  if (id === 'r-blok') { V.rapor.blok = e.target.value; V.rapor.update(); }
   // Görev değişince o görevin olağan bölümleri seçilir, sonra tek tek değiştirilebilir.
   if (id === 'y-rol' && !$('#y-yon').checked) yetkiSec(E.varsayilan[e.target.value]);
   if (id === 'y-yon') { const on = e.target.checked; $('#y-l').disabled = on; if (on) yetkiSec(E.yetkiler.map(y => y.id)); }
@@ -939,7 +982,7 @@ setInterval(() => {
   const newly = inside().filter(g => g.end < now && !$('#alerts').innerHTML.includes(esc(g.plate)));
   if (newly.length) { chrome(); V[view]?.update?.(true); }
 }, 15000);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && me && !me.ilkSifre) KUTU.load().catch(() => {});
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && me && !me.ilkSifre) { KUTU.load().catch(() => {}); gorundu(); }
   if (document.visibilityState === 'visible' && me) me.resident ? PAY.reload() : (refresh(), can('misafir') && KAPI.load().catch(() => {})); });
 
 addEventListener('hashchange', () => { if (/^#davet=/.test(location.hash)) return boot(); if (me) me.resident ? PAY.goTab() : route(); });
@@ -955,7 +998,9 @@ const HES = window.KahyaHesap({ ...ortak, fileToCsv, reload: () => { if (view ==
 const PAY = window.KahyaOdeme({ ornek, can, KUTU, DUY, KAM, HES, API, api, post, toast, openDlg, closeDlg, ic, esc, $, $$, fd, once, readPhoto, fileToCsv, dFull, dShort, dkey, first, ago, hm, initials, empty, showLogin });
 const ARA = window.KahyaArama({ ...ortak, empty, key: f => NOT.key(f), notu: f => NOT.serit(f), telYaz: p => HES.telYaz(p) });
 const KAPI = window.KahyaKapi({ can, notu: f => NOT.serit(f), api, post, toast, openDlg, closeDlg, ic, esc, $, $$, once, notify, view: () => view, me: () => me, saat: hm, clearGuest: () => { yapKapat(); const f = $('[data-form=guest]'); if (f) { f.reset(); $('#m-reg').innerHTML = ''; picked = null; } } });
-Object.assign(V, PAY.V, DUY.V, KAM.V, VAR.V, NOT.V, ARA.V);
+const ek = { ...ortak, API, saat: hm, dFull, dShort, dkey, ago, empty, readPhoto, fileToCsv, belgeOku, yazdir, yapKapat, blokAlan, blokSuz, blokAd, sayfala: PAY.sayfala, SAYFA: PAY.SAYFA, excel: () => HES };
+const SAH = window.KahyaSaha(ek), EK = [SAH, window.KahyaFirma(ek), window.KahyaTuketim(ek), window.KahyaUlasim(ek)];
+Object.assign(V, PAY.V, DUY.V, KAM.V, VAR.V, NOT.V, ARA.V, ...EK.map(m => m.V));
 addEventListener('keydown', e => ARA.onKey(e));
 
 // Tanıtım şeridi: örnek hesaplar, dokununca o hesapla girilir.

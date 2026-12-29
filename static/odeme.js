@@ -210,7 +210,7 @@ let A = null; // ayarlar
 V.odemeler = {
   tab: 'borc', sayfa: 1, block: '', q: '', status: '', kind: '', period: '', data: null,
   html() {
-    return `<div class="top" style="display:flex"><div class="seg" style="flex:1" role="group" aria-label="Bölüm">${[['borc', 'Borçlar ve onaylar'], ['ayar', 'Ödeme ayarları']].map(([k, l]) => `<button type="button" data-act="otab" data-k="${k}" aria-pressed="${this.tab === k}">${l}</button>`).join('')}</div>${this.tab === 'borc' ? `<button type="button" class="btn" data-act="oborc">${ic('plus')}Borç ekle</button>` : ''}</div><div id="o-v" class="stack"></div>`;
+    return `<div class="top" style="display:flex"><div class="seg" style="flex:1" role="group" aria-label="Bölüm">${[['borc', 'Borçlar ve onaylar'], ['ayar', 'Ödeme ayarları']].map(([k, l]) => `<button type="button" data-act="otab" data-k="${k}" aria-pressed="${this.tab === k}">${l}</button>`).join('')}</div>${this.tab === 'borc' ? `<button type="button" class="btn ghost" data-act="oisi">${ic('up')}Isınma gönder</button><button type="button" class="btn" data-act="oborc">${ic('plus')}Borç ekle</button>` : ''}</div><div id="o-v" class="stack"></div>`;
   },
   async update(fromRefresh) { return this.tab === 'ayar' ? (fromRefresh && $('#o-v')?.contains(document.activeElement) ? null : drawSettings()) : this.draw(); },
   async draw() {
@@ -274,6 +274,52 @@ acts.oborc = async () => {
     <div id="b-am"></div><div id="b-sum" role="status"></div>
     <div class="dl-f"><button type="button" class="btn ghost" data-act="dlgx">Vazgeç</button><button class="btn" id="b-go">Devam</button></div></form>`);
   modeFields();
+};
+// ---------- Excel'den daire daire ısınma gönderme ----------
+let I = null, isuz = '';
+const HD = { git: ['Bildirim gidecek', 'ok'], kap: ['Bildirimi kapalı', ''], hsp: ['Hesabı yok', 'a'] };
+acts.oisi = async () => {
+  const [a, u] = await Promise.all([api('/odeme/ayar'), api('/daireler/ulasim')]); A = a;
+  if (!A.settings.iban || !u.daireler.length) { toast(!A.settings.iban ? 'Önce ödeme ayarlarından IBAN kaydedin' : 'Önce daireleri ekleyin', { hot: true }); return; }
+  I = { u, l: [], problems: [] }; isuz = '';
+  const kinds = A.kinds.filter(k => k.active && !k.is_dues), pref = kinds.find(k => k.name === 'Isınma') || kinds[0], day = String(A.settings.due_day).padStart(2, '0'), due = `${A.month}-${day}` > dkey(Date.now()) ? `${A.month}-${day}` : `${A.next}-${day}`;
+  openDlg(`<form class="dl f" data-form="oisi"><div class="dl-h"><h2>Isınma parasını gönder</h2><button type="button" class="iconbtn" data-act="dlgx" aria-label="Kapat">${ic('x')}</button></div>
+    <div class="fr"><label class="l">Ödeme türü<select name="kind_id">${kinds.map(k => `<option value="${k.id}" ${k === pref ? 'selected' : ''}>${esc(k.name)}</option>`).join('')}</select></label><label class="l">Hangi ay<select name="period">${[-3, -2, -1, 0].map(n => addM(A.month, n)).map(p => `<option value="${p}" ${p === A.month ? 'selected' : ''}>${esc(mName(p))}</option>`).join('')}</select></label><label class="l">Son ödeme günü<input type="date" name="due" required value="${due}"></label></div>
+    <div id="is-v">${h.ornek('Excel’de daire ve tutar olması yeterli:', [['Daire', 'Tutar'], ['B blok 12', '1.240,50'], ['B blok 13', '980']])}<label class="btn" style="width:100%;margin-top:10px">${ic('up')}Excel’i seç<input type="file" id="is-file" accept=".xlsx,.xls,.csv,text/csv" hidden></label><div class="small mute" style="margin-top:8px">Daire yerine telefon, tutar yerine mesaj yazan dosya da okunur. Göndermeden önce listeyi göreceksin.</div></div></form>`);
+};
+function isiCiz() {
+  const say = k => I.l.filter(x => x.d === k).length, top = I.l.reduce((a, x) => a + x.a, 0), l = I.l.filter(x => !isuz || (isuz === 'git') === (x.d === 'git'));
+  $('#is-v').innerHTML = `<div class="is-o"><b>${I.l.length} daire, toplam ${tl(top)}</b><span>${say('git')} dairenin telefonuna bildirim gidecek.${say('kap') ? ` ${say('kap')} dairenin bildirimi kapalı, borcunu uygulamayı açınca görür.` : ''}${say('hsp') ? ` ${say('hsp')} dairenin hesabı yok, onlara ayrıca haber vermen gerekir.` : ''}</span></div>
+    <div id="is-var"></div>${I.problems.length ? `<details class="is-p"><summary>${I.problems.length} satır okunamadı, gönderilmeyecek</summary>${I.problems.map(p => `<div>${esc(p)}</div>`).join('')}</details>` : ''}
+    <div class="seg">${[['', 'Hepsi', I.l.length], ['git', 'Bildirim gidecek', say('git')], ['yok', 'Gitmeyecek', I.l.length - say('git')]].map(([k, t, n]) => `<button type="button" data-act="isuz" data-k="${k}" aria-pressed="${k === isuz}">${t} ${n}</button>`).join('')}</div>
+    <div class="aml is-l">${l.map(x => `<div class="ar"><span>${esc(x.label)}</span><span class="chip ${HD[x.d][1]}">${HD[x.d][0]}</span><b class="amt">${tl(x.a)}</b></div>`).join('') || '<div class="mute small" style="padding:10px 0">Bu bölümde daire yok</div>'}</div>
+    ${say('git') < I.l.length ? '<button type="button" class="lnk" data-act="isexcel">Bildirim gitmeyecek daireleri Excel indir</button>' : ''}
+    <div class="small mute" id="is-m"></div>
+    <div class="dl-f"><button type="button" class="btn ghost" data-act="dlgx">Vazgeç</button><button class="btn" id="is-g" disabled></button></div>`;
+  isiVar();
+}
+const isiGovde = f => ({ kind_id: +f.kind_id.value, period: f.period.value, due: f.due.value, mode: 'flat', amounts: Object.fromEntries(I.l.map(x => [x.id, (x.a / 100).toFixed(2).replace('.', ',')])) });
+/** Seçilen ayın borcu daha önce yazılmış daireleri göndermeden önce söyler. */
+async function isiVar() {
+  const f = $('[data-form=oisi]'); if (!f || !$('#is-g')) return;
+  const sira = I.sira = (I.sira || 0) + 1; $('#is-g').disabled = true;
+  let r = { count: 0, exists: 0 }; if (I.l.length && f.due.value) r = await post('/odeme/borc', { ...isiGovde(f), dry: true });
+  if (!$('#is-g') || sira !== I.sira) return;
+  $('#is-g').disabled = !r.count; $('#is-g').textContent = r.count ? `${r.count} daireye gönder` : 'Gönderilecek daire yok';
+  $('#is-var').innerHTML = r.exists ? `<div class="alert soft" style="margin-bottom:10px"><div class="tx"><b>${r.exists} dairede bu ayın borcu zaten yazılı</b><span>Onlara tekrar gönderilmez.</span></div></div>` : '';
+  $('#is-m').innerHTML = `Bildirimde şöyle yazar: “${esc(f.kind_id.selectedOptions[0].text)}: ${tl(I.l[0]?.a || 0)}. Son ödeme günü ${f.due.value ? new Date(f.due.value + 'T12:00').toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' }) : '…'}.”`;
+}
+async function isiOku(csv) {
+  const r = await post('/odeme/tutar-oku', { csv }), by = new Map(I.u.daireler.map(d => [d.id, d]));
+  I.problems = r.problems; I.l = Object.entries(r.amounts).filter(([, a]) => a > 0).map(([id, a]) => { const d = by.get(+id); return { id: +id, a, label: d.label, d: d.kisiler.some(k => k.bildirim) ? 'git' : d.kisiler.some(k => k.hesap) ? 'kap' : 'hsp', sira: I.u.daireler.indexOf(d) }; }).sort((x, y) => x.sira - y.sira);
+  isiCiz();
+}
+acts.isuz = b => { isuz = b.dataset.k; isiCiz(); };
+acts.isexcel = () => HES.indir(HES.xlsx([['Daire', 'Sakinler', 'Tutar', 'Durum'], ...I.l.filter(x => x.d !== 'git').map(x => [x.label, I.u.daireler.find(d => d.id === x.id).kisiler.map(k => k.name).join(', '), tl(x.a), HD[x.d][0]])], [16, 36, 14, 20]), 'kahya-bildirim-gitmeyen.xlsx');
+forms.oisi = async f => {
+  if (!I.l.length) { toast('Önce Excel’i seç', { hot: true }); return; }
+  const r = await post('/odeme/borc', isiGovde(f));
+  closeDlg(); toast(`${r.count} daireye yazıldı, ${r.bildirim} daireye bildirim gönderildi${r.exists ? `. ${r.exists} dairede bu ayın borcu zaten vardı` : ''}`, { ms: 9000 }); O.draw();
 };
 function modeFields() {
   const m = $('#b-mode').value, inp = (k, l) => `<label class="ar"><span>${esc(l)}</span><input inputmode="decimal" data-am="${k}" placeholder="0" aria-label="${esc(l)} tutarı"></label>`;
@@ -410,6 +456,7 @@ async function onChange(e) {
   if (t.dataset.ft && t.value) { await api('/daireler/' + t.dataset.ft, { method: 'PUT', body: { type_id: +t.value } }); toast('Daire tipi kaydedildi'); if ($('#f-l')) V.daireler.update(true); }
   if (t.id === 'f-b') { fblok = t.value; fs = 1; drawFlats(); }
   if (t.id === 'f-s') { fsira = t.value; fs = 1; drawFlats(); }
+  if (t.closest?.('[data-form=oisi]') && ['kind_id', 'period', 'due'].includes(t.name)) return isiVar();
   const file = t.files?.[0];
   if (!file) return;
   if (t.id === 'hs-file') return HES.onFile(t);
@@ -424,11 +471,12 @@ async function onChange(e) {
       drawRes();
     } catch { toast('Dosya okunamadı. Fotoğraf ya da PDF seçin.', { hot: true }); }
   }
-  if (t.id === 'f-file' || t.id === 'b-file') {
+  if (t.id === 'f-file' || t.id === 'b-file' || t.id === 'is-file') {
     let csv;
-    try { csv = await fileToCsv(file); } catch (x) { t.value = ''; return toast(/Excel/.test(x.message) ? x.message : 'Dosya okunamadı. Excel (.xlsx) ya da CSV seçin.', { hot: true }); }
+    try { csv = await fileToCsv(file, { ondalik: t.id !== 'f-file' }); } catch (x) { t.value = ''; return toast(/Excel/.test(x.message) ? x.message : 'Dosya okunamadı. Excel (.xlsx) ya da CSV seçin.', { hot: true }); }
     t.value = '';
-    if (t.id === 'f-file') {
+    if (t.id === 'is-file') await isiOku(csv);
+    else if (t.id === 'f-file') {
       const r = await post('/daireler/aktar', { csv });
       toast(`${r.added} daire eklendi, ${r.updated} güncellendi${r.skipped.length ? `, ${r.skipped.length} satır okunamadı` : ''}${r.newTypes.length ? `. Yeni tipler: ${r.newTypes.join(', ')}, tutarlarını ödeme ayarlarından girin` : ''}`, { ms: 9000 });
       V.daireler.update();
@@ -441,5 +489,5 @@ async function onChange(e) {
     }
   }
 }
-return { copy, V, acts, forms, startResident, stopResident, invite, onInput, onChange, goTab: () => { if (D) { closeDlg(); drawRes(); } }, reload: () => D && loadRes().catch(() => {}) };
+return { sayfala, SAYFA, copy, V, acts, forms, startResident, stopResident, invite, onInput, onChange, goTab: () => { if (D) { closeDlg(); drawRes(); } }, reload: () => D && loadRes().catch(() => {}) };
 };
